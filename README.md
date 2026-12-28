@@ -2,7 +2,7 @@
 
 A native macOS AI assistant built in [Blood](https://blood-lang.org/). BloodBot uses Metal to draw the interface and connects to [Rakazo](https://github.com/elie222/rakazo), an open source, self-hosted [Grok Bot alternative](https://rakazo.com/grok-bot-alternative/).
 
-[Explore BloodBot](https://rakazo.com/bloodbot?utm_source=github&utm_medium=referral&utm_campaign=bloodbot) · [Run on your Mac](#run-on-your-mac) · [Benchmarks](#benchmarks) · [Source](apps/blood-bot/)
+[Explore BloodBot](https://rakazo.com/bloodbot?utm_source=github&utm_medium=referral&utm_campaign=bloodbot) · [Run on your Mac](#run-on-your-mac) · [Benchmarks](#benchmarks) · [Compare with ExactBot](https://github.com/rakazobot/exactbot) · [Source](apps/blood-bot/)
 
 ![BloodBot on macOS showing a table of workshop signups, room assignments and remaining capacity in a chat](media/blood-table-light.png)
 
@@ -34,9 +34,22 @@ Choose **Sign in with demo account**. Quitting discards the demo session.
 
 ## Benchmarks
 
-In an [early comparison](https://github.com/elie222/rakazo/blob/25172c656447ef1caea8a082f23d6feafd0d88fe/apps/blood-bot/README.md#benchmarks), BloodBot used **70 MiB at idle** and **178 MiB while switching chats**. Rakazo Electron 0.34.0 used 306 MiB and 675 MiB, respectively.
+We built two experimental native clients against the same [Rakazo](https://github.com/elie222/rakazo) server to compare against Electron:
 
-These are historical medians from three runs on an Apple M4 Pro with macOS 27.2.1. We measured the physical memory footprint of each client’s process tree while alternating between an empty chat and a 100-message chat. Features and automation differed across builds.
+- **BloodBot** (this repo) — macOS-only, written in Blood with Metal UI.
+- **[ExactBot](https://github.com/rakazobot/exactbot)** — cross-platform (macOS, iOS and web), written in Expo Exact (Contract UI, TypeScript logic, Rust engine).
+
+In an [early comparison](https://github.com/elie222/rakazo/blob/25172c656447ef1caea8a082f23d6feafd0d88fe/apps/blood-bot/README.md#benchmarks):
+
+| Median | BloodBot | [ExactBot](https://github.com/rakazobot/exactbot) | Rakazo Electron 0.34.0 |
+| --- | ---: | ---: | ---: |
+| Platforms | macOS | macOS, iOS, web | macOS, Windows, Linux |
+| App size on disk | **17 MiB** | 105 MiB | 635 MiB |
+| Idle memory | **70 MiB** | 227 MiB | 306 MiB |
+| Memory while switching chats | **178 MiB** | 249 MiB | 675 MiB |
+| CPU time for 100 switches | **0.82 s** | 41.93 s | 6.65 s |
+
+These are historical medians from three runs on an Apple M4 Pro with macOS 27.2.1. We measured the physical memory footprint of each client’s process tree while alternating between an empty chat and a 100-message chat. ExactBot used a development build with extra view inspection and failed billing requests; CPU time includes automation overhead, and features and drivers differed across builds.
 
 Install Rakazo in `/Applications`, leave port 5173 free and run `pnpm benchmark` for a fresh comparison. When sharing results, include the client revisions, build modes, hardware and OS version.
 
