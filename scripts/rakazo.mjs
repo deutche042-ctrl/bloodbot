@@ -98,6 +98,9 @@ const assets = ws + "/test-report/shared";
 mkdirSync(assets, { recursive: true });
 const tsx = (...args) => work("pnpm", "exec", "tsx", ...args);
 if (command === "sync" || command === "setup" || command === "parity") {
+	const routesTarget = resolve(root, "apps/blood-bot/rpc_routes.blood");
+	tsx("packages/core/scripts/blood-bot-contracts.mts", routesTarget);
+	copyFileSync(routesTarget, ws + "/apps/blood-bot/rpc_routes.blood");
 	tsx("packages/core/scripts/blood-bot-assets.mts", assets);
 	tsx("packages/i18n/scripts/blood-meetings.mts", assets);
 	tsx("packages/page-kit/scripts/blood-page.mts", assets + "/page.json");

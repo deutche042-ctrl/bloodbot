@@ -42,6 +42,8 @@ priv fn inspector_input(mut s: State, key: str, value: str) {
     }
     match key {
         "inspect-edit-title" => s.inspector.detail.name=value.clone()
+        "inspect-edit-email-name" => {s.inspector.detail.email.name=value.clone();s.inspector.detail.email.error=""}
+        "inspect-edit-email-recipient" => {s.inspector.detail.email.recipient=value.clone();s.inspector.detail.email.error=""}
         "inspect-edit-schedule" => s.inspector.detail.schedule=value.clone()
         "inspect-edit-date" => {s.inspector.detail.timing.value=value.clone();s.inspector.detail.timing.error=""}
         "inspect-edit-name" => s.inspector.name = value.clone()
@@ -286,6 +288,7 @@ priv fn inspector_settings(mut v: ui.View<Msg>, s: State, t: Theme, width: f32) 
         if edit {
             inspector_row(mut v,t,"inspect-instructions","Instructions")
             inspector_row(mut v,t,"inspect-work","Open work")
+            inspector_row(mut v,t,"inspect-email","Email address")
         }
         let choices=account_models(p.models,"main")
         let model = v.open_row("model",ui.Box { min_h:48.0,align:.Center,gap:12.0 })
@@ -315,6 +318,12 @@ priv fn inspector_settings(mut v: ui.View<Msg>, s: State, t: Theme, width: f32) 
         if p.show_cross {inspector_switch(mut v,t,"inspect-cross","Talk across Spaces",get(profile,"crossSpaceCommunication").as_bool() ?? true,edit)}
         if edit && s.builtin_tools.len()>0 {inspector_row(mut v,t,"inspect-tools","Built-in tools")}
         v.end(move permissions)
+        if edit {
+            let remove = v.open_row("delete-bot",ui.Box { h:.Fixed(36.0),align:.Center,justify:.Center })
+            v.on_click(click("inspect-bot-delete","Delete bot"))
+            text(mut v,"title","Delete bot",14.0,1,ui.Color.srgb(230,54,54,1.0))
+            v.end(move remove)
+        }
     }
     v.end(move section)
 }
@@ -551,6 +560,19 @@ priv fn inspector_failed(mut s: State, key: str) -> bool {
     if key.starts_with("inspect-review:") {
         if key!=s.inspector.detail.review.pending {return true}
         s.inspector.detail.review.pending=""
+        s.inspector.saving=false
+        return false
+    }
+    if key.starts_with("inspect-email-result:") {
+        if key!=s.inspector.detail.email.pending {return true}
+        s.inspector.detail.email.pending=""
+        s.inspector.saving=false
+        s.inspector.detail.email.error="Couldn’t update email settings. Try again."
+        return true
+    }
+    if key.starts_with("inspect-delete-result:") {
+        if key!=s.inspector.detail.remove.pending {return true}
+        s.inspector.detail.remove.pending=""
         s.inspector.saving=false
         return false
     }

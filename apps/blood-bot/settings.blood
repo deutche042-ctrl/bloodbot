@@ -4,6 +4,8 @@ priv struct Settings {
     section: str = "", query: str = "", name: str = "", error: str = ""
     phones:Phones=Phones {}
     voice:VoiceSettings=VoiceSettings {}
+    vault:VaultPanel=VaultPanel {}
+    extras:AccountExtras=AccountExtras {}
     review: std.json.Value = .Null
     editor: SettingsEditor = SettingsEditor {}
     styles:bool=false
@@ -27,7 +29,8 @@ priv fn settings_pages() -> Vec<SettingsPage> {
         SettingsPage { title: "Memory", symbol: "brain", path: "memory/list", description: "What your bots remember between chats." },
         SettingsPage { title: "Voice", symbol: "speaker.wave.2", description: "Calls, dictation, and replies read aloud." },
         SettingsPage { title: "Messaging", symbol: "message", path: "messaging/status", description: "Chat with your bots from other apps." },
-        SettingsPage { title: "Usage", symbol: "gauge.with.dots.needle.33percent", path: "usage/summary", keywords: "tokens" },
+        SettingsPage { title: "Usage", symbol: "gauge.with.dots.needle.33percent", path: "usage/summary", keywords: "tokens limits" },
+        SettingsPage { title: "Security", symbol: "lock.shield", description: "API keys, connected clients and trusted sites.", keywords: "api keys mcp clients trusted sites" },
         SettingsPage { title: "Labs", symbol: "flask", keywords: "mail calendar" }
     ]
 }
@@ -40,6 +43,8 @@ priv fn lab_enabled(me: std.json.Value, name: str) -> bool {
 
 priv fn settings_failed(mut s: State, key: str) -> bool {
     if key.starts_with("pref:voice:") {return voice_failed(mut s,key)}
+    if key.starts_with("pref:vault:") {return vault_failed(mut s,key)}
+    if extras_failed(mut s,key) {return true}
     if !s.settings.editor.pending.is_empty() && key == s.settings.editor.pending {
         s.settings.editor.pending = ""
         s.settings.error = if key.starts_with("pref:read:") { "Couldn’t open this item. Try again." } else { "Couldn’t save this change. Try again." }
@@ -98,6 +103,8 @@ priv fn settings_action(mut s: State, key: str, data: std.json.Value) -> bool {
     }
     if (s.settings.section=="Spaces" || s.settings.section=="Organization") && people_action(mut s,key,data) {return true}
     if s.settings.section=="Voice" && voice_action(mut s,key,data) {return true}
+    if s.settings.section=="Vault" && vault_action(mut s,key,data) {return true}
+    if extras_action(mut s,key,data) {return true}
     if s.settings.section=="Models" && models_action(mut s,key,data) {return true}
     if editor_action(mut s,key,data) { return true }
     if key=="pick-style" {s.settings.styles = !s.settings.styles;return true}
@@ -124,7 +131,14 @@ priv fn settings_action(mut s: State, key: str, data: std.json.Value) -> bool {
             s.settings.phones=Phones {}
             s.settings.voice=VoiceSettings {}
             if title=="Voice" {voice_load(mut s,"account","")}
+            else if title=="Vault" {vault_load(mut s,"account")}
+            else if title=="Security" {security_load(mut s)}
             else if title=="Computers" {phone_request(mut s,"list","")}
+            else if title=="Usage" {
+                s.settings.extras.usage_limits=.Null
+                rpc(mut s,"pref:Usage",RPC_USAGE_SUMMARY,"")
+                rpc(mut s,"pref:usage:limits",RPC_USAGE_LIMITS,"")
+            }
             else if title=="Approvals" {
                 s.settings.review=.Null
                 rpc(mut s,"pref:review","autoReview/get",r#""scope":"account""#)
@@ -307,6 +321,7 @@ priv fn settings_general(mut v: ui.View<Msg>, s: State, t: Theme) {
     settings_line(mut v,t,"line2")
     setting_switch(mut v,t,"show-activity","Show tool activity",s.settings.activity)
     v.end(move chat)
+    feedback_section_view(mut v,s,t)
 }
 
 priv fn settings_available(s:State,title:str)->bool {
@@ -399,6 +414,8 @@ priv fn settings_details(mut v: ui.View<Msg>, s: State, t: Theme) {
         return
     }
     if section=="Voice" {voice_view(mut v,s,t);return}
+    if section=="Vault" {vault_view(mut v,s,t);return}
+    if section=="Security" {security_view(mut v,s,t);return}
     if section == "Computers" {
         phones_view(mut v,s,t)
         let group = settings_group(mut v,t,"Cloud computer")
@@ -425,6 +442,9 @@ priv fn settings_details(mut v: ui.View<Msg>, s: State, t: Theme) {
             settings_line(mut v,t,"line")
             setting_info(mut v,t,"Total tokens",get(data,"totalTokens").encode())
         }
+        v.end(move group)
+        usage_limits_view(mut v,s,t)
+        return
     } else if section == "Wallet" {
         let status = field(data,"status")
         setting_info(mut v,t,field(get(s.settings.me,"paymentWalletProvider"),"name"),if status=="connected" { "Connected" } else if status=="connecting" { "Connecting…" } else { "Not connected" })

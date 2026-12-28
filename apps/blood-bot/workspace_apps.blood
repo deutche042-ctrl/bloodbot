@@ -2,6 +2,8 @@ namespace bloodbot
 
 priv struct AppBrowser {
     mail:MailComposer=MailComposer {}
+    labels:MailLabels=MailLabels {}
+    confirm_remove:str=""
     app:std.json.Value=.Null, selected:std.json.Value=.Null, rows:std.json.Value=.Null
     dates:Map<str,str>=Map.new()
     cursor:str="", next:str="", bots_only:bool=false
@@ -46,7 +48,11 @@ priv fn read_workspace(mut s:State) {
         let status=if s.browser.resolved {"resolved"} else {"pending"}
         args="\"status\":\"$status\",\"limit\":50"
     } else if key=="mail" {
-        if selected.is_null() {path="mail/threads";args="\"folder\":${quote(s.browser.folder)}"}
+        if selected.is_null() {
+            path="mail/threads"
+            args="\"folder\":${quote(s.browser.folder)}"
+            if !s.browser.labels.active.is_empty() {args.push(",\"labelId\":${quote(s.browser.labels.active)}")}
+        }
         else {path="mail/thread";args="\"mailboxId\":${quote(field(selected,"mailboxId"))},\"threadId\":$id"}
     } else if key=="calendar" {
         path="calendar/range"
@@ -75,6 +81,7 @@ priv fn app_browser_action(mut s:State,key:str,data:std.json.Value)->bool {
         park_mail(mut s)
         s.browser=AppBrowser {app:app.clone(),start:s.wall}
         read_workspace(mut s)
+        if id=="mail" {mail_mailboxes_load(mut s)}
         return true
     }
     if s.browser.app.is_null() {return false}
@@ -90,6 +97,50 @@ priv fn app_browser_action(mut s:State,key:str,data:std.json.Value)->bool {
     if id=="collections" && key.starts_with("list-") {return list_action(mut s,key,data)}
     if !s.browser.editor.page.is_empty() && key!="notices" && key!=s.browser.pending {return false}
     if id=="collections" && (key.starts_with("record-") || s.browser.form.active && key=="workspace-back") {return record_action(mut s,key)}
+    if id=="collections" {
+        if key=="collection-archive-cancel" {s.browser.confirm_remove="";return true}
+        if key=="collection-archive" && !s.browser.selected.is_null() && list_writable(s.browser.selected) {
+            let cid=field(s.browser.selected,"id")
+            if cid.is_empty() {return false}
+            if s.browser.confirm_remove!=cid {s.browser.confirm_remove=cid.clone();return true}
+            s.browser.confirm_remove=""
+            s.serial+=1
+            s.browser.saving="collection-archived:${s.serial}"
+            s.error=""
+            rpc(mut s,s.browser.saving,RPC_COLLECTIONS_ARCHIVE,"\"collectionId\":${quote(cid)},\"archived\":true")
+            return true
+        }
+        if !s.browser.saving.is_empty() && key==s.browser.saving && key.starts_with("collection-archived:") {
+            s.browser.saving=""
+            s.browser.selected=.Null
+            s.browser.board=false
+            s.browser.rows=.Null
+            read_workspace(mut s)
+            return true
+        }
+    }
+    if id=="artifacts" {
+        if key=="artifact-remove-cancel" {s.browser.confirm_remove="";return true}
+        if key.starts_with("artifact-remove:") && s.browser.selected.is_null() && s.browser.saving.is_empty() {
+            let idx=std.num.parse_u64(std.text.strip_prefix(key,"artifact-remove:") ?? "") ?? {return false}
+            let row=s.browser.rows.at(idx) ?? {return false}
+            let aid=field(row,"id")
+            if aid.is_empty() {return false}
+            if s.browser.confirm_remove!=aid {s.browser.confirm_remove=aid.clone();return true}
+            s.browser.confirm_remove=""
+            s.serial+=1
+            s.browser.saving="artifact-removed:${s.serial}"
+            s.error=""
+            rpc(mut s,s.browser.saving,RPC_ARTIFACTS_REMOVE,"\"artifactId\":${quote(aid)}")
+            return true
+        }
+        if !s.browser.saving.is_empty() && key==s.browser.saving && key.starts_with("artifact-removed:") {
+            s.browser.saving=""
+            s.browser.rows=.Null
+            read_workspace(mut s)
+            return true
+        }
+    }
     if id=="calendar" {
         if !s.browser.saving.is_empty() {
             if key!=s.browser.saving {return false}
@@ -125,6 +176,7 @@ priv fn app_browser_action(mut s:State,key:str,data:std.json.Value)->bool {
         }
     }
     if id=="mail" {
+        if mail_labels_action(mut s,key,data) {return true}
         if key.starts_with("mail-") && key!="mail-read" && key!="mail-archive" && !key.starts_with("mail-saved:") {return compose_action(mut s,key)}
         if !s.browser.mail.key.is_empty() && key!="notices" && key!=s.browser.pending {return false}
         if !s.browser.saving.is_empty() {
@@ -168,6 +220,12 @@ priv fn app_browser_action(mut s:State,key:str,data:std.json.Value)->bool {
             return true
         }
         s.browser.rows=if id=="dashboard" {get(data,"items")} else if id=="mail" {get(data,if s.browser.selected.is_null() {"threads"} else {"messages"})} else {data.clone()}
+        if id=="mail" && !s.browser.selected.is_null() && !get(data,"labels").is_null() {
+            let updated=std.json.object()
+            for f in ["id","mailboxId","subject","lastMessageId","unread","archived"] {updated.push(f,get(s.browser.selected,f))}
+            updated.push("labels",get(data,"labels"))
+            s.browser.selected=updated.finish()
+        }
         return true
     }
     if key=="workspace-web" && s.cloud {
@@ -181,7 +239,7 @@ priv fn app_browser_action(mut s:State,key:str,data:std.json.Value)->bool {
         s.open_path=move path
         return true
     }
-    if key=="workspace-back" {s.browser.selected=.Null;s.browser.board=false;s.browser.record_query="";s.browser.include_deleted=false}
+    if key=="workspace-back" {s.browser.selected=.Null;s.browser.board=false;s.browser.record_query="";s.browser.include_deleted=false;s.browser.confirm_remove=""}
     else if key=="artifact-filter" {s.browser.bots_only= !s.browser.bots_only;s.browser.cursor=""}
     else if key=="artifact-next" {s.browser.cursor=s.browser.next.clone()}
     else if key=="artifact-first" {s.browser.cursor=""}
@@ -272,6 +330,17 @@ priv fn workspace_row(mut v:ui.View<Msg>,t:Theme,b:AppBrowser,i:u64) {
         v.end(move heading)
     } else if !title.is_empty() {v.text_box("title",title,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(15.0,1),color:.Some(t.ink)}))}
     if !detail.is_empty() {detail_text(mut v,t,"body",detail)}
+    if key=="artifacts" && b.selected.is_null() && b.saving.is_empty() {
+        let aid=field(item,"id")
+        let bar=v.open_row("actions",ui.Box {align:.Center,gap:8.0})
+        if b.confirm_remove==aid {
+            dialog_button(mut v,t,"artifact-remove-cancel","Cancel",true)
+            dialog_button(mut v,t,"artifact-remove:$i","Confirm delete",true)
+        } else {
+            icon(mut v,t,"artifact-remove:$i","Delete ${field(item,"name")}","trash",false)
+        }
+        v.end(move bar)
+    }
     if key=="calendar" && (get(item,"editable").as_bool() ?? false) && !field(item,"recordId").is_empty() && b.saving.is_empty() {
         let bar=v.open_row("actions",ui.Box {align:.Center,gap:8.0})
         icon(mut v,t,"calendar-edit:$i","Edit ${field(item,"title")}","pencil",false)
@@ -304,6 +373,12 @@ priv fn app_browser_view(mut v:ui.View<Msg>,s:State,t:Theme) {
         else if list_writable(b.selected) {
             dialog_button(mut v,t,"list-fields","Fields",true)
             if editable_list(b.selected) {dialog_button(mut v,t,"record-new","New record",true)}
+            if b.confirm_remove==field(b.selected,"id") {
+                dialog_button(mut v,t,"collection-archive-cancel","Cancel",true)
+                dialog_button(mut v,t,"collection-archive","Confirm archive",true)
+            } else {
+                icon(mut v,t,"collection-archive","Archive list","archivebox",false)
+            }
         }
     }
     if id=="calendar" && !b.calendar.active {
@@ -332,11 +407,14 @@ priv fn app_browser_view(mut v:ui.View<Msg>,s:State,t:Theme) {
                 if field(folder,"id")==b.folder {text(mut v,"current",label,14.0,1,t.ink)}
                 else {dialog_button(mut v,t,"folder:$i",label,true)}
             }
+            v.space()
+            dialog_button(mut v,t,"mail-label-manage",if b.labels.managing {"Done"} else {"Labels"},true)
         } else if b.saving.is_empty() {
             dialog_button(mut v,t,"mail-read",if get(b.selected,"unread").as_bool() ?? false {"Mark read"} else {"Mark unread"},true)
             dialog_button(mut v,t,"mail-archive",if get(b.selected,"archived").as_bool() ?? false {"Move to inbox"} else {"Archive"},true)
         } else {text(mut v,"saving","Saving…",14.0,0,t.muted)}
         v.end(move bar)
+        mail_labels_bar(mut v,b,t)
     }
     if id=="collections" && !b.selected.is_null() && !b.form.active {record_filters(mut v,b,t)}
     let list=v.open_scroll("items",ui.Box {h:.Fill,gap:8.0})

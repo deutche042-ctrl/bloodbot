@@ -4,6 +4,8 @@ namespace bloodbot
 priv struct PanelDetail {
     timing:RoutineTime=RoutineTime {}
     review:PageReview=PageReview {}
+    email:BotEmail=BotEmail {}
+    remove:BotDelete=BotDelete {}
     title: str = "", item: std.json.Value = .Null, name: str = "", lines: Vec<str> = [], schedule: str = ""
     meetings:Meetings=Meetings {}
     confirm: str = "", history: std.json.Value = .Null, version: std.json.Value = .Null
@@ -68,6 +70,8 @@ priv fn inspector_detail_action(mut s: State, key: str, data: std.json.Value) ->
         return true
     }
     if key=="inspect-work-saved" {return inspector_work_action(mut s,key,data)}
+    if key.starts_with("inspect-email-result:") {return bot_email_action(mut s,key,data)}
+    if key.starts_with("inspect-delete-result:") {return bot_delete_action(mut s,key,data)}
     if s.inspector.saving {return false}
     if review_action(mut s,key) {return true}
     if key=="inspect-back" {
@@ -91,8 +95,10 @@ priv fn inspector_detail_action(mut s: State, key: str, data: std.json.Value) ->
         }
         return false
     }
-    let profile=s.inspector.profile
+    let profile=s.inspector.profile.clone()
     if profile.is_null() || !(get(profile,"canEdit").as_bool() ?? true) {return false}
+    if bot_email_action(mut s,key,data) {return true}
+    if bot_delete_action(mut s,key,data) {return true}
     if inspector_work_action(mut s,key,data) {return true}
     if key.starts_with("inspect-routine:") {
         let row=s.inspector.routines.at(panel_index(key)) ?? {return false}
@@ -136,6 +142,8 @@ priv fn inspector_detail_view(mut v: ui.View<Msg>, s: State, t: Theme, width: f3
     let form=v.open_scroll(d.title,ui.Box {h:.Fill,gap:12.0,pad:ui.Insets {left:20.0,right:20.0,bottom:24.0}})
     if d.title=="Page access" || d.title=="Comments" || d.title=="Shared pages" {review_view(mut v,s,t)}
     else if d.title=="Meetings" || d.title=="Transcript" || d.title=="Upcoming meetings" {meetings_view(mut v,s,t)}
+    else if d.title=="Email address" {bot_email_view(mut v,s,t)}
+    else if d.title=="Delete bot" {bot_delete_view(mut v,s,t)}
     else if d.title=="Open work" {inspector_work_view(mut v,s,t)}
     else if d.title=="Page" {inspector_page_form(mut v,s,t)}
     else if d.title=="Pages" {inspector_page_rows(mut v,s,t,width,s.inspector.pages.len())}

@@ -17,6 +17,7 @@ import { measureReopens, sampleClient } from "./benchmark.js";
 import { verifyChatDetails } from "./chat-details.js";
 import { demoSteps, post, requests, seedWorkspace } from "./demo.js";
 import { verifyDictation } from "./dictation.js";
+import { verifyParityWave } from "./parity-walkthrough.js";
 import { verifyRecovery } from "./recovery.js";
 import { verifyRegion } from "./region.js";
 import { verifyRoutineEdit } from "./routine-edit.js";
@@ -210,6 +211,13 @@ export async function verify(
       return;
     }
     await wait("sign in", () => has("Sign in with demo account"));
+    if (process.argv.includes("--parity")) {
+      await verifyParityWave(access, apiUrl, headers);
+      send({ quit: true });
+      assert.equal((await exit)[0], 0);
+      await writeGallery(dir, screenshots);
+      return;
+    }
     if (process.argv.includes("--meetings")) {
       const { verifyMeetings } = await import("./meetings.js");
       await verifyMeetings(access, apiUrl, headers, botId, prisma);

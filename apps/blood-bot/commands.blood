@@ -20,6 +20,7 @@ priv fn creation_commands()->Vec<Msg> {
         click("templates","Bot templates"),
         click("organize-group","New group chat"),
         click("organize-section","New section"),
+        click("organize-sections","Manage sections"),
         click("organize-space","New private space")
     ]
 }
@@ -30,6 +31,7 @@ priv fn command_symbol(key:str)->str {
         "templates"=>"square.grid.2x2"
         "organize-group"=>"person.2"
         "organize-section"=>"folder.badge.plus"
+        "organize-sections"=>"folder"
         "organize-space"=>"lock"
         "apps"=>"powerplug"
         "theme"=>"circle.lefthalf.filled"

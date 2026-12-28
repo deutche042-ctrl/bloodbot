@@ -379,6 +379,18 @@ priv fn update(mut s: State, e: Event) -> bool {
             s.error="Couldn’t save the record."
             return true
         }
+        if action.starts_with("mail-labels-") {
+            if action!=s.browser.labels.pending {return false}
+            s.browser.labels.pending=""
+            s.browser.labels.error="Couldn’t update mail labels."
+            return true
+        }
+        if action.starts_with("artifact-removed:") || action.starts_with("collection-archived:") {
+            if action!=s.browser.saving {return false}
+            s.browser.saving=""
+            s.error=if action.starts_with("artifact-removed:") {"Couldn’t delete this file."} else {"Couldn’t archive this list."}
+            return true
+        }
         if action.starts_with("mail-saved:") || action.starts_with("calendar-saved:") {
             if action!=s.browser.saving {return false}
             s.browser.saving=""
@@ -400,6 +412,7 @@ priv fn update(mut s: State, e: Event) -> bool {
             editor_request(mut s,"latest","memory/list",r#""scope":"user""#)
             return true
         }
+        if action.starts_with("comp-op:") && computer_controls_failed(mut s,action) {return true}
         if action.starts_with("pref:") {return settings_failed(mut s,action)}
         if action.starts_with("inspect-") && inspector_failed(mut s,action) {return false}
         if action=="organized" {s.organize.saving=false;s.organize.error="Couldn’t create this item. Try again.";return true}

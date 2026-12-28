@@ -65,6 +65,7 @@ priv fn drive(mut d: Driver, mut sh: ui.Window, mut w: ui.Scene<Msg>, mut s: Sta
             let key=std.text.strip_prefix(field(data,"field"),"outgoing-") ?? ""
             if key=="body" {form.child("lines").index(0).child("line")} else {form.child(key).child("value")}
         }
+        else if field(data,"field")=="mail-label" {ui.key("window").child("workspace").child("dialog").child("label-manager").child("new-label").child("label-name")}
         else if field(data,"field").starts_with("mail-") {
             let form=ui.key("window").child("workspace").child("dialog").child("fields")
             let key=std.text.strip_prefix(field(data,"field"),"mail-") ?? ""
@@ -82,6 +83,12 @@ priv fn drive(mut d: Driver, mut sh: ui.Window, mut w: ui.Scene<Msg>, mut s: Sta
             let key=std.text.strip_prefix(field(data,"field"),"routine-") ?? ""
             ui.key("window").child("root").child("inspector").child("editor").child("routine").child(key)
         }
+        else if field(data,"field").starts_with("vault-") {
+            let key=std.text.strip_prefix(field(data,"field"),"vault-") ?? ""
+            ui.key("window").child("settings").child("center").child("panel").child("content").child("Vault").child("vault-form").child(key)
+        }
+        else if field(data,"field")=="trusted-site" {ui.key("window").child("settings").child("center").child("panel").child("content").child("Security").child("group:Trusted link sites").child("trust-add").child("site")}
+        else if field(data,"field")=="bot-email-name" {ui.key("window").child("root").child("inspector").child("editor").child("Email address").child("name")}
         else if field(data,"field")=="event-title" {ui.key("window").child("workspace").child("dialog").child("items").child("title")}
         else if field(data,"field")=="name" {ui.key("window").child("shade").child("dialog").child("content").child("name")}
         else { ui.key("window").child("root").child("chat").child("bottom").child("composer").child("message") }

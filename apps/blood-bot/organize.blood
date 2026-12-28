@@ -2,6 +2,7 @@ namespace bloodbot
 
 priv struct Organize {
     mode:str = "", space:str = "", name:str = "", filter:str = "", error:str = ""
+    section_id:str = "", confirm_delete:str = ""
     choosing:bool = false, selected_only:bool = false, saving:bool = false
     members:Vec<str> = [], seen:Set<str> = Set.new()
 }
@@ -63,7 +64,7 @@ priv fn organize_action(mut s:State,key:str,data:std.json.Value)->bool {
     if s.organize.saving {
         return key.starts_with("organize-") || key.starts_with("space:") || key.starts_with("bot:") || key=="new"
     }
-    if key=="organize-group" || key=="organize-space" || key=="organize-section" {
+    if key=="organize-group" || key=="organize-space" || key=="organize-section" || key=="organize-sections" {
         s.menu=""
         s.organize=Organize {mode:std.text.strip_prefix(key,"organize-") ?? "",space:s.space.clone()}
         return true
@@ -74,6 +75,48 @@ priv fn organize_action(mut s:State,key:str,data:std.json.Value)->bool {
         return key=="organize-cancel"
     }
     if key=="organize-target" { s.organize.choosing=!s.organize.choosing }
+    else if key.starts_with("organize-section-edit:") {
+        let id=std.text.strip_prefix(key,"organize-section-edit:") ?? ""
+        let sections=current_sections(s)
+        for i in 0..sections.len() {
+            let item=sections.at(i) ?? .Null
+            if field(item,"id")==id {
+                s.organize.section_id=id.clone()
+                s.organize.name=field(item,"name")
+                s.organize.confirm_delete=""
+                s.organize.error=""
+                return true
+            }
+        }
+        return false
+    } else if key=="organize-section-save" && !s.organize.section_id.is_empty() {
+        let name=s.organize.name.trim()
+        if name.is_empty() || std.text.char_count(name)>60 {
+            s.organize.error="Use up to 60 characters."
+            return true
+        }
+        let sid=s.organize.section_id.clone()
+        s.organize.saving=true
+        s.organize.error=""
+        rpc(mut s,"organized",RPC_BOT_SECTIONS_UPDATE,"\"sectionId\":${quote(sid)},\"name\":${quote(name)}")
+        return true
+    } else if key=="organize-section-delete-cancel" {
+        s.organize.confirm_delete=""
+        return true
+    } else if key.starts_with("organize-section-delete:") {
+        let id=std.text.strip_prefix(key,"organize-section-delete:") ?? ""
+        if id.is_empty() {return false}
+        if s.organize.confirm_delete!=id {
+            s.organize.confirm_delete=id.clone()
+            s.organize.section_id=""
+            return true
+        }
+        s.organize.confirm_delete=""
+        s.organize.saving=true
+        s.organize.error=""
+        rpc(mut s,"organized",RPC_BOT_SECTIONS_REMOVE,"\"sectionId\":${quote(id)}")
+        return true
+    }
     else if key.starts_with("organize-target:") {
         s.organize.space=std.text.strip_prefix(key,"organize-target:") ?? ""
         s.organize.choosing=false
@@ -186,6 +229,50 @@ priv fn new_group(mut v:ui.View<Msg>,s:State,t:Theme) {
 priv fn organize_view(mut v:ui.View<Msg>,s:State,t:Theme) {
     let o=s.organize
     if o.mode=="group" {new_group(mut v,s,t);return}
+    if o.mode=="sections" {
+        let shade=v.open_col("organize-shade",ui.Box {h:.Fill,align:.Center,justify:.Center,style:v.style(ui.Style {overlay:true,frost:0.58,bg:.Some(ui.Color.srgb(0,0,0,0.75))})})
+        v.key(.Escape,ui.Mods {},click("organize-cancel","Cancel"))
+        v.on_click(click("organize-cancel","Cancel"))
+        let panel=v.open_col("dialog",ui.Box {w:.Fixed(460.0),style:v.style(ui.Style {bg:.Some(if s.dark {gray(24)} else {t.bg}),radius:16.0,clip_children:true})})
+        v.describe_dialog()
+        v.on_click(click("inside",""))
+        let content=v.open_col("content",ui.Box {pad:ui.Insets.all(24.0),gap:10.0})
+        text(mut v,"title","Manage sections",17.0,2,t.ink)
+        if !o.error.is_empty() {text(mut v,"error",o.error,13.0,0,ui.Color.srgb(230,54,54,1.0))}
+        let sections=current_sections(s)
+        if sections.len()==0 {text(mut v,"empty","No sections in this Space yet.",14.0,0,t.muted)}
+        for i in 0..sections.len() {
+            let item=sections.at(i) ?? .Null
+            let id=field(item,"id")
+            let name=field(item,"name")
+            if o.section_id==id {
+                let edit=v.open_row_ix(i,ui.Box {align:.Center,gap:6.0})
+                organize_field(mut v,t,"Section name",o.name)
+                v.on_key(.Enter,ui.Mods {},click("organize-section-save","Save"))
+                dialog_button(mut v,t,"organize-section-save",if o.saving {"Saving…"} else {"Save"},!o.name.trim().is_empty())
+                v.end(move edit)
+            } else {
+                let row=v.open_row_ix(i,ui.Box {align:.Center,gap:8.0,h:.Fixed(36.0)})
+                text(mut v,"name",elide(mut v,name,260.0,14.0),14.0,0,t.ink)
+                v.space()
+                if o.confirm_delete==id {
+                    dialog_button(mut v,t,"organize-section-delete-cancel","Cancel",true)
+                    dialog_button(mut v,t,"organize-section-delete:$id","Confirm delete",true)
+                } else {
+                    icon(mut v,t,"organize-section-edit:$id","Rename $name","pencil",false)
+                    icon(mut v,t,"organize-section-delete:$id","Delete $name","trash",false)
+                }
+                v.end(move row)
+            }
+        }
+        v.end(move content)
+        let footer=v.open_row("footer",ui.Box {h:.Fixed(64.0),align:.Center,justify:.End,gap:8.0,pad:ui.Insets.xy(24.0,0.0),style:fill(mut v,t.raised,0.0)})
+        dialog_button(mut v,t,"organize-cancel","Done",true)
+        v.end(move footer)
+        v.end(move panel)
+        v.end(move shade)
+        return
+    }
     let section=o.mode=="section"
     let shade=v.open_col("organize-shade",ui.Box {h:.Fill,align:.Center,justify:.Center,style:v.style(ui.Style {overlay:true,frost:0.58,bg:.Some(ui.Color.srgb(0,0,0,0.75))})})
     v.key(.Escape,ui.Mods {},click("organize-cancel","Cancel"))

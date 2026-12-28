@@ -11,6 +11,8 @@ How much memory does a desktop assistant need when you leave it open all day? Bl
 ## What to try
 
 - **Save a reply as a page.** Select a bot reply and choose **Create private page**. [Review what gets copied](docs/screenshots/native/blood-private-confirm.png), then [choose who can see it](docs/screenshots/native/blood-private-page.png).
+- **Manage Vault, Security and Mail labels.** Add or remove [Vault items](docs/screenshots/native/blood-vault.png), manage API keys, MCP clients and [trusted link sites](docs/screenshots/native/blood-security.png), and filter or tag [Mail threads with labels](docs/screenshots/native/blood-mail-labels.png).
+- **Claim a bot email address and control computers.** Claim an inbound address in [Chat details](docs/screenshots/native/blood-bot-email.png), or [restart, erase, recover, or keep a running computer awake](docs/screenshots/native/blood-computer-controls.png).
 - **Ask about your screen.** In a private bot chat, choose **Select screen region**, drag over an area and review the image before sending it with a question.
 - **Follow a task in progress.** Open a helper in chat to see what it’s doing. Choose **Stop helper** to stop that task while the main chat continues.
 - **Find your way back.** Press **⌘K** to jump to a chat, action, Space or setting.
@@ -46,7 +48,7 @@ The [client](apps/blood-bot/) lives here. [Rakazo](https://github.com/elie222/ra
 
 Edit the files in this repository. The commands above copy your changes into an ignored workspace under `.rakazo/<commit>/`. That directory also holds generated files, builds and test reports. Run commands from the client’s internal documentation there. Workspace edits can be overwritten.
 
-- `pnpm run sync` regenerates inputs using the commit in `rakazo.lock`. Set `RAKAZO_SOURCE` to the absolute path of an existing Rakazo clone to fetch locally.
+- `pnpm run sync` regenerates `apps/blood-bot/rpc_routes.blood` (all contract RPC route constants from `@rakazo/contracts`) and shared assets using the commit in `rakazo.lock`. Set `RAKAZO_SOURCE` to the absolute path of an existing Rakazo clone to fetch locally.
 - `pnpm run update` selects the latest Rakazo main. Run `pnpm run setup`, `pnpm parity` and `pnpm run verify` before committing the new pin. The weekly workflow proposes the same change for review when Actions can create pull requests.
 - `pnpm run metrics` uses the authenticated GitHub CLI for a snapshot of stars and repository traffic. Links to Rakazo carry the client campaign name for referral analysis.
 

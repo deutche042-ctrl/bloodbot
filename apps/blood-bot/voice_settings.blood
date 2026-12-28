@@ -4,7 +4,7 @@ priv struct VoiceSettings {
     scope:str="account", prefix:str="", provider:str="", picker:str="", value:str=""
     confirm:str="", saving:bool=false
     catalog:std.json.Value=.Null, credentials:std.json.Value=.Null, status:std.json.Value=.Null
-    options:std.json.Value=.Null
+    options:std.json.Value=.Null, looked_up:std.json.Value=.Null
 }
 
 priv fn voice_flag(item:std.json.Value, key:str)->bool {get(item,key).as_bool() ?? false}
@@ -84,6 +84,7 @@ priv fn voice_action(mut s:State,key:str,data:std.json.Value)->bool {
             "status" => s.settings.voice.status=data.clone()
             "credentials" => s.settings.voice.credentials=data.clone()
             "options" => s.settings.voice.options=data.clone()
+            "lookup" => s.settings.voice.looked_up=data.clone()
             "save" => voice_load(mut s,a.scope.clone(),a.provider.clone())
             _ => {return false}
         }
@@ -179,6 +180,17 @@ priv fn voice_action(mut s:State,key:str,data:std.json.Value)->bool {
         return true
     }
     let id=""
+    if key=="voice-lookup" && a.picker=="voice-voices" {
+        let vid=a.value.trim()
+        if vid.is_empty() {return false}
+        s.serial+=1
+        let prefix="pref:voice:${s.serial}:"
+        s.settings.voice.prefix=prefix.clone()
+        s.settings.voice.looked_up=.Null
+        s.settings.error=""
+        rpc(mut s,"${prefix}lookup",RPC_VOICE_LOOKUP_VOICE,"$args,\"voiceId\":${quote(vid)}")
+        return true
+    }
     if key=="voice-custom" {
         if !voice_custom(a,entry) {return false}
         id=a.value.trim()
@@ -268,8 +280,13 @@ priv fn voice_picker(mut v:ui.View<Msg>,t:Theme,a:VoiceSettings,entry:std.json.V
         let label=if calls {"Custom call model"} else if speech {"Custom speech model"} else {"Voice ID"}
         let row=v.open_row("custom",ui.Box {gap:8.0,align:.Center})
         v.field("custom-value",label,a.value,spec(mut v,t),|move x:str| {Msg {key:"voice-value",label:move x}})
+        if !calls && !speech && !a.value.trim().is_empty() {button(mut v,t,"voice-lookup","Look up",false)}
         if !a.value.trim().is_empty() {button(mut v,t,"voice-custom","Save",true)}
         v.end(move row)
+        if !calls && !speech && !a.looked_up.is_null() {
+            let found=field(a.looked_up,"label")
+            if !found.is_empty() {text(mut v,"looked-up","Found: $found",13.0,0,t.muted)}
+        }
     }
 }
 

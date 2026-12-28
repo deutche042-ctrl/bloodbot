@@ -2,6 +2,7 @@ namespace bloodbot
 
 priv struct Workspace {
     connection: ConnectionPanel = ConnectionPanel {}
+    controls: ComputerControls = ComputerControls {}
     remote: Remote = Remote {}, can_control: bool = true
     panel: str = "", loading: bool = false
     servers: std.json.Value = .Null, grants: std.json.Value = .Null
@@ -60,15 +61,17 @@ priv fn workspace_action(mut s: State, key: str, data: std.json.Value) -> bool {
     if s.bot.is_empty() { return false }
     if key == "apps" || s.work.panel == "apps" { return integration_action(mut s,key,data) }
     if s.members.len()>0 {return false}
+    if computer_controls_action(mut s,key,data) { return true }
     if key == "computer" || key == "boot" {
         s.work.panel = "computer"
         s.work.state = ""
-        rpc(mut s, "machine", if key == "boot" { "computer/boot" } else { "computer/status" }, target(s))
+        rpc(mut s, "machine", if key == "boot" { RPC_COMPUTER_BOOT } else { RPC_COMPUTER_STATUS }, target(s))
     } else if key == "machine" {
         s.work.state = field(data, "state")
         s.work.can_control=get(data,"canControl").as_bool() ?? true
+        computer_status_apply(mut s, data)
         if s.work.state == "running" {
-            rpc(mut s, "preview", "computer/preview", target(s))
+            rpc(mut s, "preview", RPC_COMPUTER_PREVIEW, target(s))
             return true
         }
     } else if key == "preview" {
@@ -174,6 +177,7 @@ priv fn workspace(mut v: ui.View<Msg>, s: State, t: Theme, width: f32) {
         } else { text(mut v,"status","Screen unavailable",14.0,0,t.muted) }
     } else if w.state == "booting" { text(mut v,"status","Starting computer…",14.0,0,t.muted) }
     else if !w.state.is_empty() { button(mut v,t,"boot","Start computer",true) }
+    if w.panel == "computer" && !w.state.is_empty() && !w.loading { computer_controls_view(mut v,w,t) }
     v.end(move panel)
     if !w.remote.lease.is_empty() {remote_controls(mut v,w.remote,t)}
 }
