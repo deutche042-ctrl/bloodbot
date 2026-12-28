@@ -49,4 +49,4 @@ Edit the files in this repository. The commands above copy your changes into an 
 - `pnpm run update` selects the latest Rakazo main. Run `pnpm run setup`, `pnpm parity` and `pnpm run verify` before committing the new pin. The weekly workflow proposes the same change for review when Actions can create pull requests.
 - `pnpm run metrics` uses the authenticated GitHub CLI for a snapshot of stars and repository traffic. Links to Rakazo carry the client campaign name for referral analysis.
 
-BloodBot’s parity report inventories literal RPC references. Dynamic calls may be missing and a matching route does not establish full feature coverage.
+Run `pnpm parity` to generate `test-report/electron-gaps.md` in the printed workspace. Each entry points to a direct call in Electron’s web renderer without a matching literal in BloodBot. The companion `routes.json` includes the full contract inventory and renderer call sites. Dynamic calls may be missing and a matching route does not establish full feature coverage.
