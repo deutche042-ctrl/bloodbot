@@ -10,6 +10,7 @@ How much memory does a desktop assistant need when you leave it open all day? Bl
 
 ## What to try
 
+- **Save a reply as a page.** Select a bot reply and choose **Create private page**. [Review what gets copied](docs/screenshots/native/blood-private-confirm.png), then [choose who can see it](docs/screenshots/native/blood-private-page.png).
 - **Ask about your screen.** In a private bot chat, choose **Select screen region**, drag over an area and review the image before sending it with a question.
 - **Follow a task in progress.** Open a helper in chat to see what it’s doing. Choose **Stop helper** to stop that task while the main chat continues.
 - **Find your way back.** Press **⌘K** to jump to a chat, action, Space or setting.

@@ -41,6 +41,7 @@ priv fn message_action(mut s:State,key:str,data:std.json.Value)->bool {
         return true
     }
     if s.selected.is_empty() {return false}
+    if key.starts_with("reply-page-") {return reply_page_action(mut s,key)}
     if key=="react" {s.reacting= !s.reacting;return true}
     let args="${thread_target(s)},\"messageId\":${quote(s.selected)}"
     if key=="pin-message" && !s.pins.is_null() {

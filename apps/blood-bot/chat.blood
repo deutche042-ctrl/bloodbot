@@ -213,6 +213,11 @@ priv fn history(mut v: ui.View<Msg>, s: State, t: Theme, max: f32,pad:f32) {
         }
         side_receipts(mut v,s,t,field(row,"id"),max)
         if !s.selected.is_empty() && s.selected == field(row, "id") {
+            if s.reply_page.confirm==s.selected {
+                reply_page_prompt(mut v,t,row)
+                v.end(move item)
+                continue
+            }
             let tools = v.open_row("tools", ui.Box { gap: 6.0, justify: if user { .End } else { .Start } })
             if s.reacting {reaction_picker(mut v,s,t)}
             else {
@@ -220,6 +225,9 @@ priv fn history(mut v: ui.View<Msg>, s: State, t: Theme, max: f32,pad:f32) {
             icon(mut v, t, "copy", "Copy", "doc.on.doc", false)
             if !s.dictation.active && s.reading.id!=s.selected && !spoken_message(row).is_empty() {
                 icon(mut v,t,"read-aloud","Read aloud","speaker.wave.2",false)
+            }
+            if !s.previewing && s.reply_page.pending.is_empty() && !s.inspector.saving && reply_page_kind(row)!="" {
+                icon(mut v,t,"reply-page-start","Create private page","doc.badge.plus",false)
             }
             if !s.pins.is_null() {
                 let pinned=message_pinned(s.pins,s.selected)
