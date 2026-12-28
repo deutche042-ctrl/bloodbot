@@ -258,7 +258,8 @@ priv fn chat(mut v: ui.View<Msg>, s: State, t: Theme) {
     let pad=std.num.max(24.0f32,(width-860.0)/2.0)
     if !s.peer.id.is_empty() {peer_view(mut v,s,t,width,pad);return}
     let body=v.open_stack("chat",ui.Box {h:.Fill})
-    if s.work.panel.is_empty() || s.work.panel=="apps" {history(mut v,s,t,(width-2.0*pad)*(if width<480.0 {0.65} else {0.82}),pad)}
+    if s.cart.open && s.work.panel.is_empty() {cart_view(mut v,s,t,pad)}
+    else if s.work.panel.is_empty() || s.work.panel=="apps" {history(mut v,s,t,(width-2.0*pad)*(if width<480.0 {0.65} else {0.82}),pad)}
     else {
         let area=v.open_col("work",ui.Box {h:.Fill,pad:ui.Insets {top:62.0,bottom:90.0,left:pad,right:pad}})
         workspace(mut v,s,t,width-2.0*pad)
@@ -275,6 +276,7 @@ priv fn chat(mut v: ui.View<Msg>, s: State, t: Theme) {
     let actions=v.open_row("actions",ui.Box {align:.Center,pad:ui.Insets.xy(20.0,8.0)})
     if !side {glass_icon(mut v,s,t,"sidebar","Show sidebar","sidebar.left")}
     v.space()
+    if !s.cart.open && s.cart.items.len()>0 && s.work.panel.is_empty() {card_button(mut v,t,"cart:open","Cart (${s.cart.items.len()})",false)}
     if s.call.session==0 && !s.reading.id.is_empty() {
         if width>630.0 && s.reading.recipient.is_null() {text(mut v,"speaking",if s.reading.clip.is_empty() {"Preparing…"} else {"Reading aloud"},13.0,0,t.muted)}
         icon(mut v,t,"stop-reading","Stop reading","stop.circle",false)

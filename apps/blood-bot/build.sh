@@ -58,6 +58,7 @@ codesign --force --sign - "$bundle/MacOS/rakazo-protected-input"
 (cd "$root" && pnpm exec esbuild packages/core/scripts/blood-draft.mts --bundle --platform=node --conditions=development --target=node24 --outfile="$bundle/Resources/draft.cjs")
 (cd "$root" && pnpm exec esbuild packages/core/scripts/blood-peer.mts --bundle --platform=node --conditions=development --target=node24 --outfile="$bundle/Resources/peer.cjs")
 (cd "$root" && pnpm exec esbuild packages/i18n/scripts/blood-products.mts --bundle --alias:@lingui/core/macro=./packages/i18n/scripts/blood-english.ts --platform=node --conditions=development --target=node24 --outfile="$bundle/Resources/products.cjs")
+(cd "$root" && pnpm exec esbuild packages/i18n/scripts/blood-cart.mts --bundle --alias:@lingui/core/macro=./packages/i18n/scripts/blood-english.ts --platform=node --conditions=development --target=node24 --outfile="$bundle/Resources/cart.cjs")
 (cd "$root" && pnpm exec esbuild packages/core/scripts/blood-bot-routine-time.mts --bundle --platform=node --target=node24 --outfile="$bundle/Resources/routine-time.cjs")
 node "$root/apps/desktop/scripts/build-native-call.mjs" "$bundle/Resources/live-call.cjs"
 # An ordinary client can build without a release descriptor. Never keep an old
@@ -77,4 +78,5 @@ codesign --force --sign - "${bundle%/Contents}"
 codesign --verify --strict --deep "${bundle%/Contents}"
 if [[ ${1:-} == --verify || ${1:-} == --verify-host ]]; then
   "$bundle/MacOS/rakazo-node" "$root/apps/blood-bot/tests/protected-caller.cjs" "$bundle/MacOS/rakazo-protected-input"
+  "$bundle/MacOS/rakazo-node" "$root/apps/blood-bot/tests/cart-checkout.cjs" "$bundle/Resources/cart.cjs"
 fi

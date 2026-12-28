@@ -211,3 +211,9 @@ For a login, code, card or contact request, choose **Provide securely**. Review 
 On Apple silicon with macOS 26 or later, turn on **Menu bar chat for this Space** in **Settings → General**. Click the menu bar icon to read and reply to a bot. Message previews are optional and start off. Signing out or switching Spaces turns both settings off.
 
 ![Menu bar chat with a sample conversation](../../docs/screenshots/native/menu-chat.png)
+
+### Shopping cart
+
+Choose **Add to cart** on a product and open **Cart** in the chat header. Remove individual items or clear the cart. For a group, select one bot using @ before checkout. **Checkout** prepares an editable message and clears only the entries included in that draft. Review it before sending. Checkout does not place an order.
+
+[Add a product](../../docs/screenshots/native/blood-cart-add.png) · [Review the cart](../../docs/screenshots/native/blood-cart-review.png) · [Edit the draft](../../docs/screenshots/native/blood-cart-draft.png)

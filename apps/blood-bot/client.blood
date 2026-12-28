@@ -43,6 +43,7 @@ priv fn clear_history(mut s: State) {
     s.previewing = false
     s.takeover=Takeover {}
     s.products=Products {}
+    s.cart=Cart {}
     s.chart=ChartView {}
     s.peer=Peer {}
     s.exchanges=Exchanges {}
@@ -264,6 +265,8 @@ priv fn update(mut s: State, e: Event) -> bool {
     if e.status==0 && (action.starts_with("call-") || (action=="dismiss" && s.call.session!=0)) {return call_action(mut s,action)}
     if action.starts_with("speak:") && e.status!=401 {return reading_response(mut s,e)}
     let data = get(std.json.Value.parse(e.value) ?? .Null, "json")
+    if a.starts_with(prefix) && action.starts_with("cart-result:") && e.status!=401 {return cart_result(mut s,action,e.status,data)}
+    if !a.starts_with(prefix) && e.status==0 && action.starts_with("cart:") {return cart_action(mut s,action)}
     if action.starts_with("page-list:") && e.status!=401 {return page_list_result(mut s,action,e.status,data)}
     if s.signed && e.status!=401 && remote_action(mut s,action,data,e.status) {return true}
     if action == "sidebar" { s.sidebar = !s.sidebar; return true }
@@ -271,6 +274,7 @@ priv fn update(mut s: State, e: Event) -> bool {
     if action == "dismiss" {
         if !s.signed && !s.recovery.step.is_empty() && !s.signing {recovery_step(mut s,"");return true}
         if !s.peer.id.is_empty() {s.peer=Peer {};return true}
+        if s.cart.open {cart_close(mut s);return true}
         if s.dictation.active {return dictation_action(mut s,"dictation-cancel")}
         if s.creation.saving && s.creating { return false }
         if !s.browser.form.saving.is_empty() {return false}
@@ -551,6 +555,7 @@ priv fn update(mut s: State, e: Event) -> bool {
         s.retryable = get(run, "retryable").as_bool() ?? false
         if !s.busy { s.replies.clear() }
         s.chat_id=field(data,"threadId")
+        cart_refresh(mut s)
         pickup_snapshot(mut s)
         turn_reply(mut s,data)
         read_reply(mut s)

@@ -55,7 +55,12 @@ priv fn product_action(mut s:State,key:str)->bool {
     let index=std.num.parse_u64(parts[4]) ?? {return false}
     let item=get(p.cards,"${parts[2]}:${parts[3]}").at(index) ?? {return false}
     let op=parts[5]
+    if !open && (op=="add" || op=="remove") {return cart_product(mut s,"${parts[2]}:${parts[3]}",item,op)}
     if op=="draft" && !open && product_can_offer(s) {
+        if (get(item,"cartable").as_bool() ?? false) && s.cart.items.is_array() {
+            if !cart_ready(s) {return false}
+            if cart_product(mut s,"${parts[2]}:${parts[3]}",item,"buy") {return true}
+        }
         let draft=field(item,"draft")
         if draft.is_empty() {return false}
         s.draft=move draft
@@ -103,6 +108,13 @@ priv fn product_cards(mut v:ui.View<Msg>,s:State,t:Theme,position:str,max:f32) {
                 if !external_origin(field(item,"order")).is_empty() {card_button(mut v,t,"$key:order","View order",false)}
                 if product_can_offer(s) && !field(item,"draft").is_empty() {card_button(mut v,t,"$key:draft",field(item,"action"),true)}
                 v.end(move actions)
+                if cart_ready(s) && (get(item,"cartable").as_bool() ?? false) {
+                    if cart_index(s,position,item) is .Some(at) {
+                        let row=std.num.parse_u64(position.split(":")[0]) ?? 0
+                        if cart_entry(s,field(s.rows[row],"id"),at).is_empty() {card_button(mut v,t,"$key:add","Add to cart",false)}
+                        else {card_button(mut v,t,"$key:remove","Remove from cart",false)}
+                    }
+                }
                 let photos=get(item,"photos")
                 if photos.len()>0 {
                     let links=v.open_row("photos",ui.Box {gap:6.0,align:.Center})
