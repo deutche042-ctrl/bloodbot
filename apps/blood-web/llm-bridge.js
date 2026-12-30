@@ -72,17 +72,12 @@ WebAssembly.instantiate = async function (source, imports) {
   if (inst?.exports?.open_surface && inst?.exports?.set_llm_reply) {
     wasmExports = inst.exports
     const origOpen = inst.exports.open_surface
-    const wrapped = new Proxy(inst.exports, {
-      get(target, prop) {
-        if (prop === 'open_surface') {
-          return (...args) => {
-            const h = origOpen(...args)
-            surfaceHandle = h
-            setTimeout(syncWasmActive, 0)
-            return h
-          }
-        }
-        return target[prop]
+    const wrapped = Object.assign({}, inst.exports, {
+      open_surface: (...args) => {
+        const h = origOpen(...args)
+        surfaceHandle = h
+        setTimeout(syncWasmActive, 0)
+        return h
       },
     })
     return res.instance ? { module: res.module, instance: { exports: wrapped } } : { exports: wrapped }
