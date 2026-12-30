@@ -20,7 +20,7 @@ export async function onRequestPost({ request }) {
           'anthropic-beta': 'oauth-2025-04-20',
         },
         body: JSON.stringify({
-          model: model || 'claude-sonnet-4-20250514',
+          model: model || 'claude-sonnet-5-6',
           max_tokens: 1024,
           system: system || 'You are a helpful assistant.',
           messages: [{ role: 'user', content: prompt }],
@@ -42,7 +42,7 @@ export async function onRequestPost({ request }) {
           authorization: auth,
         },
         body: JSON.stringify({
-          model: model || 'gpt-5.4',
+          model: model || 'gpt-5.6-luna',
           instructions: system || 'You are a helpful assistant.',
           input: [{ role: 'user', content: [{ type: 'input_text', text: prompt }] }],
           stream: false,

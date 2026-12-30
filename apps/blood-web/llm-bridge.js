@@ -7,11 +7,11 @@ const CLAUDE_REDIRECT_URI = 'https://platform.claude.com/oauth/code/callback'
 const CLAUDE_SCOPES = 'org:create_api_key user:profile user:inference'
 
 const DEFAULT_MODELS = {
-  openrouter: 'anthropic/claude-sonnet-4',
-  openai: 'gpt-4o-mini',
-  anthropic: 'claude-sonnet-4-20250514',
-  chatgpt: 'gpt-4o',
-  claude: 'claude-sonnet-4-20250514',
+  openrouter: 'anthropic/claude-sonnet-5.6',
+  openai: 'gpt-5.6-luna',
+  anthropic: 'claude-sonnet-5-6',
+  chatgpt: 'gpt-5.6-luna',
+  claude: 'claude-sonnet-5-6',
 }
 
 let wasmExports = null
