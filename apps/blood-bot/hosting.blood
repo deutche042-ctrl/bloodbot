@@ -5,17 +5,44 @@ priv struct Hosting {
     registration:bool=false, notice:str="", stopped:bool=false
 }
 
+priv fn is_windows_host()->bool needs {std.sys.Env} {
+    (std.sys.Env.var("OS") ?? "") == "Windows_NT"
+}
+
 priv fn app_bundle()->str needs {std.sys.Process} {
     let exe=std.sys.Process.self_path() ?? {return ""}
-    let bundle=std.text.strip_suffix(exe,"/Contents/MacOS/BloodBot") ?? {return ""}
-    if !bundle.starts_with("/") || !bundle.ends_with(".app") {return ""}
-    bundle
+    if exe.ends_with("/Contents/MacOS/BloodBot") {
+        let bundle=std.text.strip_suffix(exe,"/Contents/MacOS/BloodBot") ?? {return ""}
+        if bundle.ends_with(".app") {return bundle}
+        return ""
+    }
+    if exe.ends_with("/BloodBot.exe") || exe.ends_with("\\BloodBot.exe") ||
+       exe.ends_with("/bloodbot") || exe.ends_with("\\bloodbot") ||
+       exe.ends_with("/BloodBot") || exe.ends_with("\\BloodBot") {
+        return std.path.parent(exe) ?? ""
+    }
+    ""
+}
+
+priv fn bundle_bin(bundle:str,name:str)->str {
+    if bundle.ends_with(".app") {return "$bundle/Contents/MacOS/$name"}
+    "$bundle/$name"
+}
+
+priv fn bundle_resources(bundle:str)->str {
+    if bundle.ends_with(".app") {return "$bundle/Contents/Resources"}
+    "$bundle/Resources"
+}
+
+priv fn curl_bin()->str needs {std.sys.Env} {
+    if is_windows_host() {return "curl.exe"}
+    "/usr/bin/curl"
 }
 
 priv fn host_bundle(bundle:str)->str needs {std.sys.Fs,std.sys.Process} {
     if bundle.is_empty() {return ""}
-    let root="$bundle/Contents/Resources/native-host"
-    let required:Vec<str>=["$bundle/Contents/MacOS/rakazo-node","$root/${driver_host_script()}"]
+    let root="${bundle_resources(bundle)}/native-host"
+    let required:Vec<str>=[bundle_bin(bundle,"rakazo-node"),"$root/${driver_host_script()}"]
     if driver_host_script()=="host.cjs" {
         required.push("$root/server-bundle.json")
         required.push("$root/stack/.env.images.example")
@@ -28,7 +55,7 @@ priv fn host_bundle(bundle:str)->str needs {std.sys.Fs,std.sys.Process} {
 }
 
 priv fn verified_native_bundle(bundle:str)->str needs {std.sys.Process} {
-    if bundle.is_empty() {return ""}
+    if bundle.is_empty() || !bundle.ends_with(".app") {return ""}
     let uname=std.sys.command("/usr/bin/uname")
     uname.env=.Some([])
     std.sys.arg(mut uname,"-rm")

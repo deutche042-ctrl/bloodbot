@@ -5,7 +5,7 @@ priv struct RegionPicker {child:std.sys.IoChild,id:str,line:Vec<u8>=[]}
 priv fn region_launch(id:str)->Option<RegionPicker> needs {std.sys.Fs,std.sys.Process} {
     let bundle=app_bundle()
     if bundle.is_empty() {return .None}
-    let helper="$bundle/Contents/MacOS/rakazo-region"
+    let helper=bundle_bin(bundle,"rakazo-region")
     let stat=std.sys.Fs.lstat(helper) ?? {return .None}
     if !(stat.kind is .File) {return .None}
     let cmd=std.sys.command(helper)

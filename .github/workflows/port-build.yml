@@ -1,0 +1,101 @@
+name: Blood Bot Win/Linux Port
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: BloodBot.exe (Windows x64)
+    runs-on: windows-2025
+    env:
+      LLVM_VERSION: "21.1.8"
+      LLVM_ARCHIVE: "clang+llvm-21.1.8-x86_64-pc-windows-msvc.tar.xz"
+      LLVM_SHA256: "749d22f565fcd5718dbed06512572d0e5353b502c03fe1f7f17ee8b8aca21a47"
+      BLOOD_WIN_DIRECT_LLD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provision pinned LLVM 21.1.8
+        shell: pwsh
+        run: |
+          $root = "C:\blood-llvm"
+          $archive = Join-Path $env:RUNNER_TEMP $env:LLVM_ARCHIVE
+          curl.exe -fsSL --retry 3 -o $archive "https://github.com/llvm/llvm-project/releases/download/llvmorg-$($env:LLVM_VERSION)/$($env:LLVM_ARCHIVE)"
+          $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $env:LLVM_SHA256.ToLowerInvariant()) { throw "LLVM SHA256 mismatch: $actual" }
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          tar.exe -xf $archive --strip-components=1 -C $root
+          "$root\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Install Blood 0.0.28
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.0.28 --repo anomalyco/blood --pattern 'blood-0.0.28-windows-x86_64.zip' --pattern 'SHA256SUMS.txt'
+          $want = (Get-Content SHA256SUMS.txt | Select-String 'blood-0.0.28-windows-x86_64.zip').Line.Split(' ')[0]
+          $got = (Get-FileHash blood-0.0.28-windows-x86_64.zip -Algorithm SHA256).Hash.ToLower()
+          if ($want -ne $got) { throw "Blood archive checksum mismatch" }
+          Expand-Archive blood-0.0.28-windows-x86_64.zip -DestinationPath "$env:USERPROFILE\.blood" -Force
+          "$env:USERPROFILE\.blood\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Check and build BloodBot.exe
+        shell: pwsh
+        working-directory: apps/blood-bot
+        env:
+          BLOOD_CC: "C:\blood-llvm\bin\clang.exe"
+        run: |
+          blood check
+          New-Item -ItemType Directory -Force build | Out-Null
+          blood build -o build/BloodBot.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-bot-windows-x64
+          path: apps/blood-bot/build/BloodBot.exe
+
+  linux:
+    name: bloodbot (Linux x64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clang 19, Vulkan and desktop dev libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-19 lld libvulkan-dev mesa-vulkan-drivers \
+            libwayland-dev libxcb1-dev libxkbcommon-dev libfreetype-dev \
+            libharfbuzz-dev libfontconfig1-dev unzip
+      - name: Install wgpu-native v29 into /usr/local and Blood 0.0.28
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v29.0.1.1 --repo gfx-rs/wgpu-native --pattern 'wgpu-linux-x86_64-release.zip'
+          mkdir -p wgpu-tmp
+          unzip -q wgpu-linux-x86_64-release.zip -d wgpu-tmp
+          sudo mkdir -p /usr/local/include/webgpu /usr/local/lib
+          sudo cp wgpu-tmp/include/webgpu/*.h /usr/local/include/webgpu/
+          sudo cp wgpu-tmp/lib/libwgpu_native.so /usr/local/lib/
+          sudo ldconfig
+          mkdir -p "$HOME/.local/bin"
+          cat > "$HOME/.local/bin/wgpu-clang" <<'EOF'
+          #!/bin/sh
+          exec clang-19 -DUI_LINUX_HAS_WGPU=1 "$@"
+          EOF
+          chmod +x "$HOME/.local/bin/wgpu-clang"
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh -o blood-install.sh
+          gh release download v0.0.28 --repo anomalyco/blood \
+            --pattern 'blood-0.0.28-linux-x86_64.tar.gz' --pattern 'SHA256SUMS.txt'
+          sh blood-install.sh --version 0.0.28 \
+            --archive blood-0.0.28-linux-x86_64.tar.gz --checksums SHA256SUMS.txt
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Check and build bloodbot
+        working-directory: apps/blood-bot
+        env:
+          BLOOD_CC: /home/runner/.local/bin/wgpu-clang
+        run: |
+          blood check
+          mkdir -p build
+          blood build -o build/bloodbot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-bot-linux-x64
+          path: apps/blood-bot/build/bloodbot

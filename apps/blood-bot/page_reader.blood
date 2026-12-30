@@ -61,10 +61,9 @@ priv fn page_received(mut s:State,key:str,data:std.json.Value)->bool {
 }
 
 priv fn page_launch(p:PagePreview)->Option<PageWindow> needs {std.sys.Process,std.sys.Fs} {
-    let path=std.sys.Process.self_path() ?? {return .None}
-    if !path.starts_with("/") || !path.ends_with(".app/Contents/MacOS/BloodBot") {return .None}
-    let folder=std.path.parent(path) ?? {return .None}
-    let helper="$folder/rakazo-page"
+    let bundle=app_bundle()
+    if bundle.is_empty() {return .None}
+    let helper=bundle_bin(bundle,"rakazo-page")
     let stat=std.sys.Fs.lstat(helper) ?? {return .None}
     if !(stat.kind is .File) {return .None}
     let cmd=std.sys.command(helper)

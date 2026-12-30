@@ -88,10 +88,9 @@ priv fn dictation_feed(mut s:State, bytes:[u8]) -> bool {
 }
 
 priv fn speech_launch(s:State) -> Option<SpeechChild> needs {std.sys.Fs,std.sys.Process} {
-    let executable=std.sys.Process.self_path() ?? {return .None}
-    if !executable.starts_with("/") || !executable.ends_with(".app/Contents/MacOS/BloodBot") {return .None}
-    let folder=std.path.parent(executable) ?? {return .None}
-    let helper="$folder/rakazo-speech"
+    let bundle=app_bundle()
+    if bundle.is_empty() {return .None}
+    let helper=bundle_bin(bundle,"rakazo-speech")
     let stat=std.sys.Fs.lstat(helper) ?? {return .None}
     if !(stat.kind is .File) {return .None}
     let cmd=std.sys.command(helper)

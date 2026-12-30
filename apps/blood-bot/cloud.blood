@@ -7,13 +7,13 @@ priv struct CloudCall {
     child:std.sys.IoChild, flight:Flight
     head:Vec<u8>=[], candidate:str=""
 }
-priv fn cloud_open(r:Request, token:str,origin:str) -> Option<CloudCall> needs {std.sys.Process} {
+priv fn cloud_open(r:Request, token:str,origin:str) -> Option<CloudCall> needs {std.sys.Process,std.sys.Env} {
     for value in [token.clone(),r.space.clone()] {
         if value.contains("\r") || value.contains("\n") || value.contains("\0") {return .None}
     }
     if origin.is_empty() || server_origin(origin)!=origin {return .None}
     let protocol=if origin.starts_with("https://") {"=https"} else {"=http"}
-    let cmd=std.sys.command("/usr/bin/curl")
+    let cmd=std.sys.command(curl_bin())
     cmd.env=.Some([])
     for arg in ["-q","--silent","--proto",protocol,"--globoff","--http1.1","--no-buffer","--include","--connect-timeout","10","--max-time",if streaming_path(r.path) {"0"} else {"90"},"-H","Origin: rakazo://","-H",if r.point.is_empty() {"Content-Type: application/json"} else {"Content-Type: application/octet-stream"},"-H","Expect:","--config","-"] {std.sys.arg(mut cmd,arg)}
     // An email verification URL contains a one-time token. Keep it on stdin.
@@ -75,7 +75,7 @@ priv fn cloud_read(mut call:CloudCall,mut events:Vec<Event>) -> str {
     "pending"
 }
 
-priv fn cloud_pump(mut calls:Vec<CloudCall>,mut token:str,mut s:State) needs {std.sys.Process} {
+priv fn cloud_pump(mut calls:Vec<CloudCall>,mut token:str,mut s:State) needs {std.sys.Process,std.sys.Env} {
     let old=std.mem.replace(mut calls,Vec.new_linear<CloudCall>())
     for c in move old {
         let key=c.flight.key.clone()
