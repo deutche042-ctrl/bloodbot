@@ -207,7 +207,7 @@ jobs:
         run: |
           blood check
           mkdir -p build
-          "$BLOOD_CC" blood build -o build/bloodbot
+          BLOOD_CC="$BLOOD_CC" blood build -o build/bloodbot
       - uses: actions/upload-artifact@v4
         with:
           name: blood-bot-linux-x64
