@@ -103,6 +103,13 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item apps/blood-bot/build/BloodBot.exe packaged/BloodBot.exe
+          $env:BLOOD_BOT_DEBUG = "1"
+          Push-Location packaged
+          .\BloodBot.exe --headless-render render.png --frames 2 2> headless-err.log
+          Get-Content headless-err.log -ErrorAction SilentlyContinue
+          Pop-Location
+          Copy-Item packaged/headless-err.log headless-debug.log -ErrorAction SilentlyContinue
+          Copy-Item packaged/render.png headless-render.png -ErrorAction SilentlyContinue
           Copy-Item (Get-Command node).Source packaged/rakazo-node.exe
           @"
           BloodBot (Windows x64)
@@ -114,7 +121,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: blood-bot-windows-x64
-          path: BloodBot-Windows-x64.zip
+          path: |
+            BloodBot-Windows-x64.zip
+            headless-debug.log
+            headless-render.png
 
   linux:
     name: bloodbot (Linux x64)

@@ -187,6 +187,10 @@ priv fn files(mut s: State, fixture: str) needs { std.sys.Fs, std.sys.Process, s
     }
 }
 
+priv fn dbg(msg:str) needs {std.sys.Stdio,std.sys.Env} {
+    if (std.sys.Env.var("BLOOD_BOT_DEBUG") ?? "") == "1" {std.sys.Stdio.eprintln("[bloodbot] $msg")}
+}
+
 priv fn run() -> u8 needs { ui.WindowHost, tls.Tls, std.sys.Net, std.sys.Process, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Env, std.sys.Stdio, std.sys.Fs } {
     let bundle=app_bundle()
     let input_port=std.sys.Env.var("BLOOD_BOT_PORT") ?? ""
@@ -195,7 +199,8 @@ priv fn run() -> u8 needs { ui.WindowHost, tls.Tls, std.sys.Net, std.sys.Process
     if cloud && port!=0 || !cloud && (port==0 || port>65535) {return 2}
     let base = "http://127.0.0.1:$port"
     let sh = ui.Window.open(1120.0, 740.0, "Blood Bot", .Light, .Standard {})
-    if !sh.is_open() { return 3 }
+    if !sh.is_open() { dbg("window-open-failed"); return 3 }
+    dbg("window-open")
     defer sh.close()
     let _ = sh.set_min_size(760.0, 540.0)
     let cfg = http.ClientReactorConfig.default().with_allow_http(!cloud).with_allow_private_ips(!cloud)
@@ -245,7 +250,8 @@ priv fn run() -> u8 needs { ui.WindowHost, tls.Tls, std.sys.Net, std.sys.Process
         let pixels=std.sys.Fs.read("$resources/mark-$name.rgba") ?? {return 5}
         if pixels.len()==9216 {s.symbols.insert("mark-$name",sh.upload_image(pixels.view_of(),48,48))}
     }
-    let core = http.ClientReactorCore.open(cfg) ?? { return 4 }
+    dbg("resources-loaded")
+    let core = http.ClientReactorCore.open(cfg) ?? { dbg("reactor-open-failed"); return 4 }
     let hosts=Vec.new_linear<std.sys.IoChild>()
     let charts=Vec.new_linear<PageWindow>()
     let windows=Vec.new_linear<PageWindow>()
@@ -276,7 +282,8 @@ priv fn run() -> u8 needs { ui.WindowHost, tls.Tls, std.sys.Net, std.sys.Process
     let wait: u64 = 0
     loop {
         let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut ev, 0, 32)
-        if !sh.poll_inputs_with(wait, mut into, mut w, mut s, ui.OutlineText {}, draw, on) { break }
+        let alive = sh.poll_inputs_with(wait, mut into, mut w, mut s, ui.OutlineText {}, draw, on)
+        if !alive { dbg("poll-returned-false"); break }
         s.now = std.sys.Clock.now()
         let focus = sh.panel_has_key_focus()
         let gained_focus=focus && !s.focused
@@ -438,6 +445,7 @@ priv fn run() -> u8 needs { ui.WindowHost, tls.Tls, std.sys.Net, std.sys.Process
     for c in move windows {c.child.abort()}
     for call in move web {call.child.abort()}
     core.shutdown()
+    dbg("loop-done")
     0
 }
 
