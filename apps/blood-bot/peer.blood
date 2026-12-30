@@ -38,7 +38,7 @@ priv fn exchange_update(mut s:State) {
     }
 }
 
-priv fn exchange_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process} {
+priv fn exchange_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process,std.sys.Env } {
     let pending=s.exchanges.pending
     if pending==0 && jobs.is_empty() {return false}
     let input=""
@@ -120,7 +120,7 @@ priv fn peer_action(mut s:State,key:str,data:std.json.Value,status:u64)->bool {
     true
 }
 
-priv fn peer_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process} {
+priv fn peer_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process,std.sys.Env } {
     let pending=s.peer.pending
     if pending==0 && jobs.is_empty() {return false}
     let input=""

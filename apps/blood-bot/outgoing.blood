@@ -119,7 +119,7 @@ priv fn outgoing_action(mut s:State,action:str)->bool {
     true
 }
 
-priv fn outgoing_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process} {
+priv fn outgoing_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process,std.sys.Env } {
     let d=s.questions.draft
     if d.checking==0 && jobs.is_empty() {return false}
     let row=outgoing_find(s,d.key)

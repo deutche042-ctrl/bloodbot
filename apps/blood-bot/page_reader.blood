@@ -60,7 +60,7 @@ priv fn page_received(mut s:State,key:str,data:std.json.Value)->bool {
     page_next_image(mut s)
 }
 
-priv fn page_launch(p:PagePreview)->Option<PageWindow> needs {std.sys.Process,std.sys.Fs} {
+priv fn page_launch(p:PagePreview)->Option<PageWindow> needs {std.sys.Process,std.sys.Fs,std.sys.Env} {
     let bundle=app_bundle()
     if bundle.is_empty() {return .None}
     let helper=bundle_bin(bundle,"rakazo-page")
@@ -84,7 +84,7 @@ priv fn page_closed(mut s:State,session:u64,ok:bool)->bool {
     true
 }
 
-priv fn page_windows(mut s:State,mut windows:Vec<PageWindow>)->bool needs {std.sys.Process,std.sys.Fs} {
+priv fn page_windows(mut s:State,mut windows:Vec<PageWindow>)->bool needs {std.sys.Process,std.sys.Fs,std.sys.Env } {
     if windows.is_empty() && s.inspector.detail.review.preview.session==0 {return false}
     if !s.inspector.open || (s.inspector.detail.review.preview.lists && !page_lists_active(s)) {s.inspector.detail.review.preview=PagePreview {}}
     let changed=false

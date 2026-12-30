@@ -56,7 +56,7 @@ priv fn routine_time_result(mut s:State,result:std.json.Value) {
     inspector_write(mut s,"inspect-routine-saved","routines/update",patch)
 }
 
-priv fn routine_time_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process} {
+priv fn routine_time_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process,std.sys.Env } {
     let pending=s.inspector.detail.timing.pending
     if pending==0 && jobs.is_empty() {return false}
     let input=if pending!=0 && jobs.is_empty() {routine_time_input(s.inspector.detail)} else {""}

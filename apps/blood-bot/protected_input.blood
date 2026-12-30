@@ -96,7 +96,7 @@ priv fn protected_read(mut s:State,mut c:CallPipe)->bool {
     false
 }
 
-priv fn protected_pump(mut s:State,mut pipes:Vec<CallPipe>)->bool needs {std.sys.Process,std.sys.Fs} {
+priv fn protected_pump(mut s:State,mut pipes:Vec<CallPipe>)->bool needs {std.sys.Process,std.sys.Fs,std.sys.Env } {
     if s.questions.form.id.is_empty() && pipes.is_empty() {return false}
     let changed=false
     if !s.questions.form.saving && !protected_current(s) {

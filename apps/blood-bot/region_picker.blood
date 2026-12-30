@@ -2,7 +2,7 @@ namespace bloodbot
 
 priv struct RegionPicker {child:std.sys.IoChild,id:str,line:Vec<u8>=[]}
 
-priv fn region_launch(id:str)->Option<RegionPicker> needs {std.sys.Fs,std.sys.Process} {
+priv fn region_launch(id:str)->Option<RegionPicker> needs {std.sys.Fs,std.sys.Process,std.sys.Env} {
     let bundle=app_bundle()
     if bundle.is_empty() {return .None}
     let helper=bundle_bin(bundle,"rakazo-region")
@@ -54,7 +54,7 @@ priv fn region_read(mut s:State,mut c:RegionPicker,mut sh:ui.Window,mut texture:
     false
 }
 
-priv fn region_pump(mut s:State,mut pickers:Vec<RegionPicker>,mut sh:ui.Window,mut texture:ui.ImageId)->bool needs {std.sys.Process,std.sys.Fs,ui.WindowHost} {
+priv fn region_pump(mut s:State,mut pickers:Vec<RegionPicker>,mut sh:ui.Window,mut texture:ui.ImageId)->bool needs {std.sys.Process,std.sys.Fs,ui.WindowHost,std.sys.Env } {
     let changed=false
     if !s.point.id.is_empty() && !region_current(s) {
         region_discard(mut s)

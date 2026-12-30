@@ -4,7 +4,7 @@ priv struct LocalJob {
     child:std.sys.IoChild, pending:u64, generation:u64, deadline:u64, data:Vec<u8>=[]
 }
 
-priv fn local_launch(s:State,pending:u64,name:str,input:str)->Option<LocalJob> needs {std.sys.Fs,std.sys.Process} {
+priv fn local_launch(s:State,pending:u64,name:str,input:str)->Option<LocalJob> needs {std.sys.Fs,std.sys.Process,std.sys.Env} {
     let bundle=app_bundle()
     if bundle.is_empty() || input.len()>(if name=="routine-time" {4096u64} else if name=="peer" || name=="products" || name=="cart" {4194304u64} else {262144u64}) {return .None}
     let node=bundle_bin(bundle,"rakazo-node")
@@ -27,7 +27,7 @@ priv fn local_launch(s:State,pending:u64,name:str,input:str)->Option<LocalJob> n
 }
 
 // Each edit session has its own serial. Discard a result on navigation or cancellation.
-priv fn local_result(s:State,mut jobs:Vec<LocalJob>,pending:u64,name:str,input:str,limit:u64)->Option<std.json.Value> needs {std.sys.Fs,std.sys.Process} {
+priv fn local_result(s:State,mut jobs:Vec<LocalJob>,pending:u64,name:str,input:str,limit:u64)->Option<std.json.Value> needs {std.sys.Fs,std.sys.Process,std.sys.Env } {
     let old=std.mem.replace(mut jobs,Vec.new_linear<LocalJob>())
     let result:Option<std.json.Value>=.None
     for job in move old {

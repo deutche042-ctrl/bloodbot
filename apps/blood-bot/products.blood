@@ -29,7 +29,7 @@ priv fn products_update(mut s:State) {
     s.products=Products {input:move input,serial:s.serial,pending:s.serial,peer:s.peer.id.clone()}
 }
 
-priv fn products_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process} {
+priv fn products_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process,std.sys.Env } {
     if s.products.peer!=s.peer.id {products_update(mut s)}
     let pending=s.products.pending
     if pending==0 && jobs.is_empty() {return false}

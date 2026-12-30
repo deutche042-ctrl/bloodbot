@@ -35,7 +35,7 @@ priv fn menu_chat_open(mut s:State,id:str)->bool {
     true
 }
 
-priv fn menu_chat_read(mut s:State,mut c:CallPipe)->bool needs {std.sys.Process} {
+priv fn menu_chat_read(mut s:State,mut c:CallPipe)->bool needs {std.sys.Process,std.sys.Env } {
     let buf=std.bytes.Bytes.with_capacity(4096)
     let changed=false
     for i in 0..4u64 {
@@ -74,7 +74,7 @@ priv fn menu_chat_read(mut s:State,mut c:CallPipe)->bool needs {std.sys.Process}
     changed
 }
 
-priv fn menu_chat_pump(mut s:State,mut pipes:Vec<CallPipe>,base:str,token:str,focus:bool)->bool needs {std.sys.Process,std.sys.Fs} {
+priv fn menu_chat_pump(mut s:State,mut pipes:Vec<CallPipe>,base:str,token:str,focus:bool)->bool needs {std.sys.Process,std.sys.Fs,std.sys.Env } {
     if s.quick.session==0 && pipes.is_empty() {return false}
     let changed=false
     if !menu_chat_current(s) || token.is_empty() {s.quick=MenuChat {};changed=true}

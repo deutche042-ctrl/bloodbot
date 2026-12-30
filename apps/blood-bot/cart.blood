@@ -99,7 +99,7 @@ priv fn cart_result(mut s:State,key:str,status:u64,data:std.json.Value)->bool {
 }
 
 
-priv fn cart_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process} {
+priv fn cart_pump(mut s:State,mut jobs:Vec<LocalJob>)->bool needs {std.sys.Fs,std.sys.Process,std.sys.Env } {
     if s.cart.job==0 && jobs.is_empty() {return false}
     let .Some(result)=local_result(s,mut jobs,s.cart.job,"cart",s.cart.input,262144) else {return false}
     s.cart.job=0

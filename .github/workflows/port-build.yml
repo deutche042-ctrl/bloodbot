@@ -115,6 +115,7 @@ jobs:
           @"
           @echo off
           cd /d "%~dp0"
+          set "BLOOD_BOT_HOME=%~dp0"
           start "" "%~dp0BloodBot.exe" %*
           "@ | Set-Content -Encoding ascii packaged/BloodBot.cmd
           @"

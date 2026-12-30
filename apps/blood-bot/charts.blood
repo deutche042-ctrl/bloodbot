@@ -36,7 +36,7 @@ priv fn chart_open(mut s:State,key:str)->bool {
 }
 
 // A chart has no page session or list bridge. Only the child closing is accepted.
-priv fn chart_windows(mut s:State,mut windows:Vec<PageWindow>)->bool needs {std.sys.Process,std.sys.Fs} {
+priv fn chart_windows(mut s:State,mut windows:Vec<PageWindow>)->bool needs {std.sys.Process,std.sys.Fs,std.sys.Env } {
     if s.chart.session==0 && windows.is_empty() {return false}
     if !s.signed || s.chart.generation!=s.generation || s.chart.peer!=s.peer.id {s.chart=ChartView {}}
     let old=std.mem.replace(mut windows,Vec.new_linear<PageWindow>())

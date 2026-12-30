@@ -9,7 +9,15 @@ priv fn is_windows_host()->bool needs {std.sys.Env} {
     (std.sys.Env.var("OS") ?? "") == "Windows_NT"
 }
 
-priv fn app_bundle()->str needs {std.sys.Process} {
+priv fn trim_dir_sep(p:str)->str {
+    let t=p.trim()
+    let a=std.text.strip_suffix(t,"\\") ?? {t.clone()}
+    std.text.strip_suffix(a,"/") ?? {a}
+}
+
+priv fn app_bundle()->str needs {std.sys.Process,std.sys.Env} {
+    let home=std.sys.Env.var("BLOOD_BOT_HOME") ?? ""
+    if !home.trim().is_empty() {return trim_dir_sep(home)}
     let exe=std.sys.Process.self_path() ?? {return ""}
     if exe.ends_with("/Contents/MacOS/BloodBot") {
         let bundle=std.text.strip_suffix(exe,"/Contents/MacOS/BloodBot") ?? {return ""}

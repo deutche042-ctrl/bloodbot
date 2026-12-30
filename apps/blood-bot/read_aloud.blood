@@ -185,7 +185,7 @@ priv fn read_reply(mut s:State) {
     if field(bot,"id")==s.bot && (get(bot,"autoSpeak").as_bool() ?? false) {let _=read_message(mut s,id)}
 }
 
-priv fn speaker_launch(s:State)->Option<Speaker> needs {std.sys.Process,std.sys.Fs} {
+priv fn speaker_launch(s:State)->Option<Speaker> needs {std.sys.Process,std.sys.Fs,std.sys.Env} {
     let bundle=app_bundle()
     if bundle.is_empty() {return .None}
     let helper=bundle_bin(bundle,"rakazo-read-aloud")
@@ -209,7 +209,7 @@ priv fn reading_finished(mut s:State,session:u64,ok:bool)->bool {
     true
 }
 
-priv fn speaker_pump(mut s:State,mut speakers:Vec<Speaker>)->bool needs {std.sys.Process,std.sys.Fs} {
+priv fn speaker_pump(mut s:State,mut speakers:Vec<Speaker>)->bool needs {std.sys.Process,std.sys.Fs,std.sys.Env } {
     if s.reading.id.is_empty() && speakers.is_empty() {return false}
     let changed=false
     let old=std.mem.replace(mut speakers,Vec.new_linear<Speaker>())

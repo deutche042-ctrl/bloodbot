@@ -2,7 +2,7 @@ namespace bloodbot
 
 priv struct CallPipe { child:std.sys.IoChild, session:u64, device:bool, line:Vec<u8>=[], ending:u64=0 }
 
-priv fn call_launch(session:u64,device:bool,script_name:str)->Option<CallPipe> needs {std.sys.Process,std.sys.Fs} {
+priv fn call_launch(session:u64,device:bool,script_name:str)->Option<CallPipe> needs {std.sys.Process,std.sys.Fs,std.sys.Env} {
     let bundle=app_bundle()
     if bundle.is_empty() {return .None}
     let helper=if device {bundle_bin(bundle,"rakazo-live-audio")} else {bundle_bin(bundle,"rakazo-node")}
@@ -83,7 +83,7 @@ priv fn bridge_start(call:LiveCall,origin:str,token:str,locale:str)->str {
     "{\"type\":\"start\"$pickup,\"origin\":${quote(origin)},\"botId\":${quote(call.bot)},\"spaceId\":${quote(call.space)},\"token\":${quote(token)},\"language\":${quote(if locale.is_empty() {"en"} else {locale})}}"
 }
 
-priv fn call_pump(mut s:State,mut pipes:Vec<CallPipe>,base:str,token:str)->bool needs {std.sys.Process,std.sys.Fs} {
+priv fn call_pump(mut s:State,mut pipes:Vec<CallPipe>,base:str,token:str)->bool needs {std.sys.Process,std.sys.Fs,std.sys.Env } {
     if pipes.is_empty() && s.call.session==0 {return false}
     let changed=call_tick(mut s)
     let device=false

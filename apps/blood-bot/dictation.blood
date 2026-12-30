@@ -87,7 +87,7 @@ priv fn dictation_feed(mut s:State, bytes:[u8]) -> bool {
     changed
 }
 
-priv fn speech_launch(s:State) -> Option<SpeechChild> needs {std.sys.Fs,std.sys.Process} {
+priv fn speech_launch(s:State) -> Option<SpeechChild> needs {std.sys.Fs,std.sys.Process,std.sys.Env} {
     let bundle=app_bundle()
     if bundle.is_empty() {return .None}
     let helper=bundle_bin(bundle,"rakazo-speech")
@@ -129,7 +129,7 @@ priv fn speech_read(mut s:State, mut c:SpeechChild) -> bool {
     changed
 }
 
-priv fn speech_pump(mut s:State, mut speech:Vec<SpeechChild>) -> bool needs {std.sys.Process,std.sys.Fs} {
+priv fn speech_pump(mut s:State, mut speech:Vec<SpeechChild>) -> bool needs {std.sys.Process,std.sys.Fs,std.sys.Env } {
     if !s.dictation.active && speech.is_empty() {return false}
     let changed=false
     if s.dictation.active && !dictation_current(s) {s.dictation=Dictation {};changed=true}

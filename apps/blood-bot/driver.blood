@@ -5,11 +5,11 @@ priv fn drive(mut d: Driver, mut sh: ui.Window, mut w: ui.Scene<Msg>, mut s: Sta
 priv fn report(mut d: Driver, mut sh: ui.Window, mut w: ui.Scene<Msg>, s: State, active: Vec<Flight>, changed: bool) {}
 priv fn driver_close(mut d: Driver) {}
 
-priv fn driver_speech(mut s:State,mut speech:Vec<SpeechChild>)->bool needs {std.sys.Fs,std.sys.Process} {
+priv fn driver_speech(mut s:State,mut speech:Vec<SpeechChild>)->bool needs {std.sys.Fs,std.sys.Process,std.sys.Env } {
     speech_pump(mut s,mut speech)
 }
 
-priv fn driver_reading(mut s:State,mut speakers:Vec<Speaker>)->bool needs {std.sys.Fs,std.sys.Process} {
+priv fn driver_reading(mut s:State,mut speakers:Vec<Speaker>)->bool needs {std.sys.Fs,std.sys.Process,std.sys.Env } {
     speaker_pump(mut s,mut speakers)
 }
 
@@ -18,7 +18,7 @@ priv fn driver_call_rpc(mut s:State,path:str,args:str) {
     rpc(mut s,key,path,args)
 }
 
-priv fn driver_call(mut s:State,mut pipes:Vec<CallPipe>,base:str,token:str)->bool needs {std.sys.Process,std.sys.Fs} {
+priv fn driver_call(mut s:State,mut pipes:Vec<CallPipe>,base:str,token:str)->bool needs {std.sys.Process,std.sys.Fs,std.sys.Env } {
     call_pump(mut s,mut pipes,base,token)
 }
 
