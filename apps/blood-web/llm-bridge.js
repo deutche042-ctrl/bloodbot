@@ -8,9 +8,9 @@ const CLAUDE_SCOPES = 'org:create_api_key user:profile user:inference'
 
 const DEFAULT_MODELS = {
   openrouter: 'anthropic/claude-sonnet-5.6',
-  openai: 'gpt-5.6-luna',
+  openai: 'gpt-6-luna',
   anthropic: 'claude-sonnet-5-6',
-  chatgpt: 'gpt-5.6-luna',
+  chatgpt: 'gpt-6-luna',
   claude: 'claude-sonnet-5-6',
 }
 
@@ -44,9 +44,14 @@ function syncWasmActive() {
 }
 
 function pokeSurface() {
+  // Clicking the noop logo button fires A11Y_ACT.press -> on("noop") -> guaranteed draw() + repaint
+  const logo = document.querySelector('#access button[aria-label="Blood Bot logo"]')
+  if (logo) {
+    logo.click()
+    return
+  }
   const s = document.getElementById('surface')
-  if (!s) return
-  s.dispatchEvent(new PointerEvent('pointermove', { clientX: 1, clientY: 1, isPrimary: true }))
+  if (s) s.dispatchEvent(new PointerEvent('pointermove', { clientX: 1, clientY: 1, isPrimary: true }))
 }
 
 function deliverReply(text) {

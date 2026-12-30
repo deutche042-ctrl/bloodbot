@@ -42,7 +42,7 @@ export async function onRequestPost({ request }) {
           authorization: auth,
         },
         body: JSON.stringify({
-          model: model || 'gpt-5.6-luna',
+          model: model || 'gpt-6-luna',
           instructions: system || 'You are a helpful assistant.',
           input: [{ role: 'user', content: [{ type: 'input_text', text: prompt }] }],
           stream: false,
