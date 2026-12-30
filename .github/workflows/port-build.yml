@@ -49,9 +49,69 @@ jobs:
           name: blood-bot-resources
           path: stage/Resources
 
+  api-windows:
+    name: blood-api.exe (Windows x64)
+    runs-on: windows-2025
+    env:
+      LLVM_VERSION: "21.1.8"
+      LLVM_ARCHIVE: "clang+llvm-21.1.8-x86_64-pc-windows-msvc.tar.xz"
+      LLVM_SHA256: "749d22f565fcd5718dbed06512572d0e5353b502c03fe1f7f17ee8b8aca21a47"
+      BLOOD_WIN_DIRECT_LLD: "1"
+      BLOOD_CPU: "generic"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provision pinned LLVM 21.1.8
+        shell: pwsh
+        run: |
+          $root = "C:\\blood-llvm"
+          $archive = Join-Path $env:RUNNER_TEMP $env:LLVM_ARCHIVE
+          curl.exe -fsSL --retry 3 -o $archive "https://github.com/llvm/llvm-project/releases/download/llvmorg-$($env:LLVM_VERSION)/$($env:LLVM_ARCHIVE)"
+          $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $env:LLVM_SHA256.ToLowerInvariant()) { throw "LLVM SHA256 mismatch: $actual" }
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          tar.exe -xf $archive --strip-components=1 -C $root
+          "$root\\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Install Blood 0.0.28
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.0.28 --repo anomalyco/blood --pattern 'blood-0.0.28-windows-x86_64.zip' --pattern 'SHA256SUMS.txt'
+          $want = (Get-Content SHA256SUMS.txt | Select-String 'blood-0.0.28-windows-x86_64.zip').Line.Split(' ')[0]
+          $got = (Get-FileHash blood-0.0.28-windows-x86_64.zip -Algorithm SHA256).Hash.ToLower()
+          if ($want -ne $got) { throw "Blood archive checksum mismatch" }
+          Expand-Archive blood-0.0.28-windows-x86_64.zip -DestinationPath "$env:USERPROFILE\\.blood" -Force
+          "$env:USERPROFILE\\.blood\\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Check, test and build blood-api.exe
+        shell: pwsh
+        working-directory: apps/blood-api
+        env:
+          BLOOD_CC: 'C:\\blood-llvm\\bin\\clang.exe'
+        run: |
+          blood check
+          blood test
+          New-Item -ItemType Directory -Force build | Out-Null
+          blood build -o build/blood-api.exe
+      - name: Smoke test demo API
+        shell: pwsh
+        working-directory: apps/blood-api
+        run: |
+          $p = Start-Process -FilePath ".\\build\\blood-api.exe" -ArgumentList "--demo","--port","3100","--memory" -PassThru -WindowStyle Hidden
+          $ok = $false
+          for ($i=0; $i -lt 40; $i++) {
+            try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3100/health -TimeoutSec 1; if ($r.StatusCode -eq 200) { $ok = $true; $r.Content; break } } catch {}
+            Start-Sleep -Milliseconds 500
+          }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "blood-api.exe health check failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-api-windows
+          path: apps/blood-api/build/blood-api.exe
+
   windows:
     name: BloodBot.exe (Windows x64)
-    needs: assets
+    needs: [assets, api-windows]
     runs-on: windows-2025
     env:
       LLVM_VERSION: "21.1.8"
@@ -68,6 +128,10 @@ jobs:
         with:
           name: blood-bot-resources
           path: packaged/Resources
+      - uses: actions/download-artifact@v4
+        with:
+          name: blood-api-windows
+          path: packaged
       - name: Provision pinned LLVM 21.1.8
         shell: pwsh
         run: |
@@ -112,6 +176,26 @@ jobs:
           Copy-Item packaged/headless-err.log headless-debug.log -ErrorAction SilentlyContinue
           Copy-Item packaged/render.png headless-render.png -ErrorAction SilentlyContinue
           Copy-Item (Get-Command node).Source packaged/rakazo-node.exe
+          @'
+          @echo off
+          cd /d "%~dp0"
+          set "BLOOD_BOT_HOME=%~dp0"
+          set "BLOOD_BOT_PORT=3100"
+          set "BLOOD_BOT_CLOUD=0"
+          if not exist "%~dp0blood-api.exe" (
+            echo blood-api.exe not found beside this script.
+            pause
+            exit /b 1
+          )
+          start "BloodBot Local API" /min "%~dp0blood-api.exe" --demo --port 3100 --db "%~dp0bloodbot.db"
+          powershell -NoProfile -Command "for($i=0;$i -lt 40;$i++){try{$r=Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3100/health -TimeoutSec 1; if($r.StatusCode -eq 200){exit 0}}catch{}; Start-Sleep -Milliseconds 500}; exit 1"
+          if errorlevel 1 (
+            echo Local BloodBot API failed to start. Is port 3100 free?
+            pause
+            exit /b 1
+          )
+          start "" "%~dp0BloodBot.exe" %*
+          '@ | Set-Content -Encoding ascii packaged/Start-Local.cmd
           @"
           @echo off
           cd /d "%~dp0"
@@ -121,9 +205,10 @@ jobs:
           @"
           BloodBot (Windows x64)
           =====================
-          Double-click BloodBot.cmd (or run BloodBot.exe from this folder).
+          LOCAL (no account needed): double-click Start-Local.cmd
+          Cloud: double-click BloodBot.cmd
+          Local demo account: demo@example.test / demo-password-1234
           Resources/ must stay beside BloodBot.exe.
-          Cloud sign-in: default. Local API: set BLOOD_BOT_PORT=3100 and start blood-api.
           "@ | Set-Content -Encoding utf8 packaged/README.txt
           Remove-Item packaged/render.png, packaged/headless-err.log -Force -ErrorAction SilentlyContinue
           Compress-Archive -Path packaged/* -DestinationPath BloodBot-Windows-x64.zip -Force
