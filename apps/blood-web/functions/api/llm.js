@@ -1,4 +1,42 @@
 // Stateless Cloudflare Pages Function — CORS relay for ChatGPT / Claude OAuth inference (stores nothing).
+
+function decodeChatGptAccountId(authHeader) {
+  try {
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim()
+    const parts = token.split('.')
+    if (parts.length < 2) return ''
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const pad = b64 + '='.repeat((4 - (b64.length % 4)) % 4)
+    const payload = JSON.parse(atob(pad))
+    return payload?.['https://api.openai.com/auth']?.chatgpt_account_id || ''
+  } catch {
+    return ''
+  }
+}
+
+function parseCodexSse(raw) {
+  const deltas = []
+  let completed = ''
+  for (const line of raw.split('\n')) {
+    if (!line.startsWith('data:')) continue
+    const dataStr = line.slice(5).trim()
+    if (!dataStr || dataStr === '[DONE]') continue
+    try {
+      const ev = JSON.parse(dataStr)
+      if (ev.type === 'response.output_text.delta' && typeof ev.delta === 'string') {
+        deltas.push(ev.delta)
+      } else if (ev.type === 'response.completed' && ev.response?.output) {
+        completed = ev.response.output
+          .flatMap(item => item.content || [])
+          .filter(c => c.type === 'output_text' && c.text)
+          .map(c => c.text)
+          .join('\n')
+      }
+    } catch {}
+  }
+  return deltas.join('') || completed || '(empty response)'
+}
+
 export async function onRequestPost({ request }) {
   try {
     const auth = request.headers.get('Authorization') || ''
@@ -35,30 +73,37 @@ export async function onRequestPost({ request }) {
     }
 
     if (provider === 'chatgpt') {
+      const accountId = decodeChatGptAccountId(auth)
+      const headers = {
+        'content-type': 'application/json',
+        authorization: auth,
+        'OpenAI-Beta': 'responses=experimental',
+        originator: 'rakazo',
+        accept: 'text/event-stream',
+      }
+      if (accountId) headers['chatgpt-account-id'] = accountId
+
       const resp = await fetch('https://chatgpt.com/backend-api/codex/responses', {
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: auth,
-        },
+        headers,
         body: JSON.stringify({
           model: model || 'gpt-6-luna',
           instructions: system || 'You are a helpful assistant.',
           input: [{ role: 'user', content: [{ type: 'input_text', text: prompt }] }],
-          stream: false,
+          stream: true,
           store: false,
         }),
       })
-      const data = await resp.json().catch(() => ({}))
+      const raw = await resp.text()
       if (!resp.ok) {
-        return Response.json({ error: data?.error?.message || data?.detail || `ChatGPT HTTP ${resp.status}` }, { status: resp.status })
+        let msg = `ChatGPT HTTP ${resp.status}`
+        try {
+          const err = JSON.parse(raw)
+          msg = err?.error?.message || err?.detail || msg
+        } catch {}
+        return Response.json({ error: msg }, { status: resp.status })
       }
-      const out = (data.output || [])
-        .flatMap(item => item.content || [])
-        .filter(c => c.type === 'output_text' && c.text)
-        .map(c => c.text)
-        .join('\n')
-      return Response.json({ text: out || data.output_text || '(empty response)' })
+      return Response.json({ text: parseCodexSse(raw) })
     }
 
     return Response.json({ error: 'Unsupported provider' }, { status: 400 })
