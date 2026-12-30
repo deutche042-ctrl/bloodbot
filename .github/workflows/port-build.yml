@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 24.24.0
       - name: Enable pnpm 12.18.0
         run: |
           corepack enable
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 24.24.0
       - uses: actions/download-artifact@v4
         with:
           name: blood-bot-resources
@@ -123,7 +123,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 24.24.0
       - uses: actions/download-artifact@v4
         with:
           name: blood-bot-resources
