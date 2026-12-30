@@ -46,6 +46,10 @@ jobs:
           BLOOD_CC: 'C:\blood-llvm\bin\clang.exe'
         run: |
           blood check
+          $src = (Get-ChildItem "$env:LOCALAPPDATA\blood\cache\v1\pkgs" -Recurse -Filter desktop_win.c | Select-Object -First 1).FullName
+          "DIAG_SOURCE=$src"
+          & 'C:\blood-llvm\bin\clang.exe' -E -std=c23 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE -DCOBJMACROS $src > desktop_win.i
+          Select-String -Path desktop_win.i -Pattern '__asm__|__asm|_asm|\basm\b' | Select-Object -First 12 | ForEach-Object { $_.Line.Trim().Substring(0, [Math]::Min(200, $_.Line.Trim().Length)) }
           New-Item -ItemType Directory -Force build | Out-Null
           blood build -o build/BloodBot.exe
       - uses: actions/upload-artifact@v4
