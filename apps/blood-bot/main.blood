@@ -193,6 +193,7 @@ priv fn dbg(msg:str) needs {std.sys.Stdio,std.sys.Env} {
 
 priv fn run() -> u8 needs { ui.WindowHost, tls.Tls, std.sys.Net, std.sys.Process, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Env, std.sys.Stdio, std.sys.Fs } {
     let bundle=app_bundle()
+    dbg("bundle=[$bundle]")
     let input_port=std.sys.Env.var("BLOOD_BOT_PORT") ?? ""
     let port = std.num.parse_u64(input_port) ?? 0
     let cloud = (std.sys.Env.var("BLOOD_BOT_CLOUD") ?? (if input_port.is_empty() {"1"} else {"0"})) == "1"
@@ -208,6 +209,7 @@ priv fn run() -> u8 needs { ui.WindowHost, tls.Tls, std.sys.Net, std.sys.Process
     if cloud {s.host.bundle=host_bundle(bundle)}
     if !cloud {read_access(mut s)}
     let resources = std.sys.Env.var("BLOOD_BOT_ASSETS") ?? bundle_resources(bundle)
+    dbg("resources=[$resources]")
     let labels=std.sys.Fs.read("$resources/helpers.json") ?? {dbg("fail-read helpers.json");return 5}
     s.helper_labels=std.json.Value.parse(std.bytes.to_str(labels.view_of()) ?? "") ?? {return 5}
     let schedules=std.sys.Fs.read("$resources/schedules.json") ?? {dbg("fail-read schedules.json");return 5}

@@ -200,7 +200,18 @@ jobs:
           EOF
           chmod +x packaged/bloodbot packaged/rakazo-node
           tar -czf BloodBot-Linux-x64.tar.gz -C packaged .
+      - name: Headless render smoke (Linux)
+        continue-on-error: true
+        run: |
+          cd packaged
+          BLOOD_BOT_DEBUG=1 ./bloodbot --headless-render render.png --frames 2 2> headless-err.log || true
+          cat headless-err.log
+          mv headless-err.log ../headless-linux.log || true
+          mv render.png ../headless-linux.png || true
       - uses: actions/upload-artifact@v4
         with:
           name: blood-bot-linux-x64
-          path: BloodBot-Linux-x64.tar.gz
+          path: |
+            BloodBot-Linux-x64.tar.gz
+            headless-linux.log
+            headless-linux.png
