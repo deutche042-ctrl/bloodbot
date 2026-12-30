@@ -1,0 +1,136 @@
+name: Build BloodBot (all targets)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-api:
+    name: Blood API (Linux native binary)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clang and LLD
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Install Blood 0.0.28
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.0.28 --repo anomalyco/blood \
+            --pattern 'blood-0.0.28-linux-x86_64.tar.gz' --pattern 'SHA256SUMS.txt'
+          sha256sum -c --ignore-missing SHA256SUMS.txt
+          mkdir -p "$HOME/.blood"
+          tar -xzf blood-0.0.28-linux-x86_64.tar.gz -C "$HOME/.blood"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Check, test and build blood-api
+        working-directory: apps/blood-api
+        env:
+          BLOOD_CC: clang
+        run: |
+          blood check
+          blood test
+          mkdir -p build
+          blood build -o build/blood-api
+      - name: Smoke test demo API
+        working-directory: apps/blood-api
+        run: |
+          ./build/blood-api --demo --port 3100 --memory &
+          PID=$!
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3100/health; then break; fi
+            sleep 0.5
+          done
+          kill "$PID" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-api-linux
+          path: apps/blood-api/build/blood-api
+
+  build-web:
+    name: Blood Web (WASM) and GitHub Pages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clang and LLD (wasm-ld)
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Install Blood 0.0.28
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.0.28 --repo anomalyco/blood \
+            --pattern 'blood-0.0.28-linux-x86_64.tar.gz' --pattern 'SHA256SUMS.txt'
+          sha256sum -c --ignore-missing SHA256SUMS.txt
+          mkdir -p "$HOME/.blood"
+          tar -xzf blood-0.0.28-linux-x86_64.tar.gz -C "$HOME/.blood"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Build web WASM bundle
+        env:
+          BLOOD_CC: clang
+          BLOOD_WASM_LD: wasm-ld
+          GH_TOKEN: ${{ github.token }}
+        run: bash apps/blood-web/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-web-dist
+          path: apps/blood-web/dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/blood-web/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  build-macos-app:
+    name: Blood Bot.app (macOS arm64)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LLVM, LLD and PostgreSQL 18
+        run: |
+          brew install llvm lld postgresql@18
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix postgresql@18)/bin" >> "$GITHUB_PATH"
+      - name: Install Blood 0.0.28
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.0.28 --repo anomalyco/blood \
+            --pattern 'blood-0.0.28-macos-arm64.tar.gz' --pattern 'SHA256SUMS.txt'
+          shasum -a 256 -c --ignore-missing SHA256SUMS.txt
+          mkdir -p "$HOME/.blood"
+          tar -xzf blood-0.0.28-macos-arm64.tar.gz -C "$HOME/.blood"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm 12.18.0
+        run: |
+          corepack enable
+          corepack prepare pnpm@12.18.0 --activate
+      - name: Setup Rakazo workspace
+        env:
+          BLOOD_CC: /opt/homebrew/opt/llvm/bin/clang
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm run setup
+      - name: Build Blood Bot.app
+        env:
+          BLOOD_CC: /opt/homebrew/opt/llvm/bin/clang
+        run: pnpm build
+      - name: Compress app artifact
+        run: |
+          sha=$(cat rakazo.lock)
+          ditto -c -k --sequesterRsrc --keepParent ".rakazo/$sha/apps/blood-bot/build/Blood Bot.app" "Blood-Bot-macOS-arm64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-bot-macos-arm64
+          path: Blood-Bot-macOS-arm64.zip
