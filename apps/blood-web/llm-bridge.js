@@ -254,8 +254,7 @@ function openConnectModal() {
           <button class="bb-btn bb-secondary" id="bb-disconnect">Disconnect</button>
         </div>
       ` : ''}
-      <div class="bb-oauth-row">
-        <button class="bb-btn bb-secondary" id="bb-chatgpt">Sign in with ChatGPT</button>
+      <div class="bb-oauth-row" style="grid-template-columns: 1fr;">
         <button class="bb-btn bb-secondary" id="bb-claude">Sign in with Claude</button>
       </div>
       <div id="bb-oauth-panel" class="bb-oauth-panel" hidden></div>
@@ -310,48 +309,6 @@ function openConnectModal() {
     if (!token) { showErr('Enter an API key.'); return }
     saveConfig({ provider: provEl.value, token, model: modelEl.value.trim() || DEFAULT_MODELS[provEl.value] })
     closeConnectModal()
-  }
-
-  // Sign in with ChatGPT (device code flow via stateless CF Pages Function)
-  document.getElementById('bb-chatgpt').onclick = async () => {
-    showErr('')
-    oauthPanel.hidden = false
-    oauthPanel.innerHTML = '<span>Starting ChatGPT sign-in…</span>'
-    try {
-      const r = await fetch('/api/oauth/chatgpt/start', { method: 'POST' })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`)
-      oauthPanel.innerHTML = `
-        <div class="bb-code-box">
-          <span>Enter code on OpenAI:</span>
-          <strong class="bb-user-code">${data.user_code}</strong>
-          <a href="${data.verification_uri}" target="_blank" rel="noopener noreferrer" class="bb-btn bb-primary">Open OpenAI Sign-In</a>
-          <span class="bb-muted">Waiting for approval…</span>
-        </div>
-      `
-      const interval = Math.max(3000, (data.interval || 5) * 1000)
-      chatgptPollTimer = setInterval(async () => {
-        try {
-          const pr = await fetch('/api/oauth/chatgpt/poll', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ device_auth_id: data.device_auth_id, user_code: data.user_code }),
-          })
-          const pd = await pr.json()
-          if (pd.status === 'complete' && pd.access_token) {
-            clearInterval(chatgptPollTimer); chatgptPollTimer = null
-            saveConfig({ provider: 'chatgpt', token: pd.access_token, refresh: pd.refresh_token || '', model: DEFAULT_MODELS.chatgpt })
-            closeConnectModal()
-          } else if (pd.status === 'error') {
-            clearInterval(chatgptPollTimer); chatgptPollTimer = null
-            showErr(pd.error || 'ChatGPT sign-in failed.')
-          }
-        } catch {}
-      }, interval)
-    } catch (err) {
-      oauthPanel.hidden = true
-      showErr(err?.message || 'ChatGPT sign-in requires deployment on Cloudflare Pages.')
-    }
   }
 
   // Sign in with Claude (PKCE code-page flow via stateless CF Pages Function)
