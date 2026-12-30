@@ -125,6 +125,7 @@ jobs:
           Resources/ must stay beside BloodBot.exe.
           Cloud sign-in: default. Local API: set BLOOD_BOT_PORT=3100 and start blood-api.
           "@ | Set-Content -Encoding utf8 packaged/README.txt
+          Remove-Item packaged/render.png, packaged/headless-err.log -Force -ErrorAction SilentlyContinue
           Compress-Archive -Path packaged/* -DestinationPath BloodBot-Windows-x64.zip -Force
       - uses: actions/upload-artifact@v4
         with:
