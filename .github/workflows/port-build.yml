@@ -271,10 +271,38 @@ jobs:
           blood check
           mkdir -p build
           blood build -o build/bloodbot
+      - name: Build blood-api (Linux) for fully local mode
+        working-directory: apps/blood-api
+        env:
+          BLOOD_CC: clang-19
+          BLOOD_CPU: generic
+        run: |
+          blood check
+          mkdir -p build
+          blood build -o build/blood-api
       - name: Stage full Linux release
         run: |
           cp apps/blood-bot/build/bloodbot packaged/bloodbot
+          cp apps/blood-api/build/blood-api packaged/blood-api
           cp "$(command -v node)" packaged/rakazo-node
+          cat > packaged/Start-Local.sh <<'EOF'
+          #!/bin/sh
+          cd "$(dirname "$0")"
+          export BLOOD_BOT_HOME="$PWD"
+          export BLOOD_BOT_PORT=3100
+          export BLOOD_BOT_CLOUD=0
+          ./blood-api --demo --port 3100 --db "$PWD/bloodbot.db" &
+          API_PID=$!
+          trap 'kill $API_PID 2>/dev/null' EXIT
+          i=0
+          while [ $i -lt 40 ]; do
+            if curl -fsS http://127.0.0.1:3100/health >/dev/null 2>&1; then break; fi
+            sleep 0.5
+            i=$((i+1))
+          done
+          exec ./bloodbot "$@"
+          EOF
+          chmod +x packaged/Start-Local.sh packaged/blood-api
           cat > packaged/bloodbot.desktop <<'EOF'
           [Desktop Entry]
           Type=Application

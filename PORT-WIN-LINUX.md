@@ -1,5 +1,11 @@
 # BloodBot — Windows & Linux Port (نسختنا)
 
+## الوضع المحلي 100% (بدون سيرفر خارجي ولا إنترنت)
+- **ويندوز:** فك الـ zip وشغّل `Start-Local.cmd` — بيشغّل `blood-api.exe --demo --port 3100 --db bloodbot.db` محليًا (SQLite مدمج)، وبعدها يفتح التطبيق على `http://127.0.0.1:3100`.
+  - في شاشة الدخول اضغط **Sign in with demo account** (الحساب: `demo@example.test` / `demo-password-1234`).
+- **لينكس:** `./Start-Local.sh` (يشغّل `blood-api --demo` + `bloodbot`).
+- الداتا بتتخزن محليًا في `bloodbot.db` جنب التطبيق. مردود الذكاء الاصطناعي بدون API key بيرد برد محلي تجريبي؛ لو عايز ردود LLM حقيقية حط `OPENAI_API_KEY` أو `OPENROUTER_API_KEY` في بيئة `blood-api`.
+
 ## الملفات الجاهزة على الديسكتوب
 - `C:\Users\Mahmoud\Desktop\BloodBot-Windows-x64.zip` (حوالي 43 MB)
   - فك الضغط ثم شغّل `BloodBot.cmd` (أو `BloodBot.exe` من داخل الفولدر).
