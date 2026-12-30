@@ -208,25 +208,25 @@ priv fn run() -> u8 needs { ui.WindowHost, tls.Tls, std.sys.Net, std.sys.Process
     if cloud {s.host.bundle=host_bundle(bundle)}
     if !cloud {read_access(mut s)}
     let resources = std.sys.Env.var("BLOOD_BOT_ASSETS") ?? bundle_resources(bundle)
-    let labels=std.sys.Fs.read("$resources/helpers.json") ?? {return 5}
+    let labels=std.sys.Fs.read("$resources/helpers.json") ?? {dbg("fail-read helpers.json");return 5}
     s.helper_labels=std.json.Value.parse(std.bytes.to_str(labels.view_of()) ?? "") ?? {return 5}
-    let schedules=std.sys.Fs.read("$resources/schedules.json") ?? {return 5}
+    let schedules=std.sys.Fs.read("$resources/schedules.json") ?? {dbg("fail-read schedules.json");return 5}
     s.schedules=std.json.Value.parse(std.bytes.to_str(schedules.view_of()) ?? "") ?? {return 5}
-    let reactions=std.sys.Fs.read("$resources/reactions.json") ?? {return 5}
+    let reactions=std.sys.Fs.read("$resources/reactions.json") ?? {dbg("fail-read reactions.json");return 5}
     s.reactions=std.json.Value.parse(std.bytes.to_str(reactions.view_of()) ?? "") ?? {return 5}
-    let apps=std.sys.Fs.read("$resources/workspace.json") ?? {return 5}
+    let apps=std.sys.Fs.read("$resources/workspace.json") ?? {dbg("fail-read workspace.json");return 5}
     s.workspace_apps=std.json.Value.parse(std.bytes.to_str(apps.view_of()) ?? "") ?? {return 5}
-    let modes=std.sys.Fs.read("$resources/approvals.json") ?? {return 5}
+    let modes=std.sys.Fs.read("$resources/approvals.json") ?? {dbg("fail-read approvals.json");return 5}
     s.approval_modes=std.json.Value.parse(std.bytes.to_str(modes.view_of()) ?? "") ?? {return 5}
-    let voice=std.sys.Fs.read("$resources/voice.json") ?? {return 5}
+    let voice=std.sys.Fs.read("$resources/voice.json") ?? {dbg("fail-read voice.json");return 5}
     s.voice_policy=std.json.Value.parse(std.bytes.to_str(voice.view_of()) ?? "") ?? {return 5}
-    let events=std.sys.Fs.read("$resources/chat-events.json") ?? {return 5}
+    let events=std.sys.Fs.read("$resources/chat-events.json") ?? {dbg("fail-read chat-events.json");return 5}
     s.event_labels=std.json.Value.parse(std.bytes.to_str(events.view_of()) ?? "") ?? {return 5}
-    let meetings=std.sys.Fs.read("$resources/meetings.json") ?? {return 5}
+    let meetings=std.sys.Fs.read("$resources/meetings.json") ?? {dbg("fail-read meetings.json");return 5}
     s.meeting_labels=std.json.Value.parse(std.bytes.to_str(meetings.view_of()) ?? "") ?? {return 5}
-    let tools=std.sys.Fs.read("$resources/tools.json") ?? {return 5}
+    let tools=std.sys.Fs.read("$resources/tools.json") ?? {dbg("fail-read tools.json");return 5}
     s.builtin_tools=std.json.Value.parse(std.bytes.to_str(tools.view_of()) ?? "") ?? {return 5}
-    let bytes=std.sys.Fs.read("$resources/palette.json") ?? {return 5}
+    let bytes=std.sys.Fs.read("$resources/palette.json") ?? {dbg("fail-read palette.json");return 5}
     s.palette=std.json.Value.parse(std.bytes.to_str(bytes.view_of()) ?? "") ?? {return 5}
     for j in 0..s.palette.len()*18 {s.avatars.push(ui.ImageId.none())}
     load_face(mut s,mut sh,resources,1,0)
@@ -234,20 +234,20 @@ priv fn run() -> u8 needs { ui.WindowHost, tls.Tls, std.sys.Net, std.sys.Process
     for j in [1u64,3,4] {
         for i in [0u64,2,5,16,17] {load_face(mut s,mut sh,resources,j,i)}
     }
-    let raw=std.sys.Fs.read("$resources/symbols.json") ?? {return 5}
+    let raw=std.sys.Fs.read("$resources/symbols.json") ?? {dbg("fail-read symbols.json");return 5}
     let names=std.json.Value.parse(std.bytes.to_str(raw.view_of()) ?? "") ?? {return 5}
     for j in 0..names.len() {
         let name=(names.at(j) ?? .Null).as_str() ?? ""
         for mode in ["light","dark"] {
-            let pixels=std.sys.Fs.read("$resources/$mode-$name.rgba") ?? {return 5}
+            let pixels=std.sys.Fs.read("$resources/$mode-$name.rgba") ?? {dbg("fail-read $mode-$name.rgba");return 5}
             if pixels.len()==1024 {s.symbols.insert("$mode-$name",sh.upload_image(pixels.view_of(),16,16))}
         }
     }
-    let logos=std.sys.Fs.read("$resources/marks.json") ?? {return 5}
+    let logos=std.sys.Fs.read("$resources/marks.json") ?? {dbg("fail-read marks.json");return 5}
     let marks=std.json.Value.parse(std.bytes.to_str(logos.view_of()) ?? "") ?? {return 5}
     for j in 0..marks.len() {
         let name=(marks.at(j) ?? .Null).as_str() ?? ""
-        let pixels=std.sys.Fs.read("$resources/mark-$name.rgba") ?? {return 5}
+        let pixels=std.sys.Fs.read("$resources/mark-$name.rgba") ?? {dbg("fail-read mark-$name.rgba");return 5}
         if pixels.len()==9216 {s.symbols.insert("mark-$name",sh.upload_image(pixels.view_of(),48,48))}
     }
     dbg("resources-loaded")
