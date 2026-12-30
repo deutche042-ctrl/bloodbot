@@ -66,6 +66,7 @@ function deliverReply(text) {
     wasmExports.blood_free(ptr, bytes.length || 1)
   }
   pokeSurface()
+  setTimeout(pokeSurface, 60)
 }
 
 // Intercept WebAssembly.instantiate BEFORE host.js loads so we capture exports & handle
@@ -176,6 +177,7 @@ async function callLLM(botName, userText) {
           Authorization: `Bearer ${cfg.token}`,
         },
         body: JSON.stringify({ provider: cfg.provider, model, system, prompt: userText }),
+        signal: AbortSignal.timeout(30000),
       })
       const data = await r.json()
       if (!r.ok) throw new Error(data?.error || `Provider HTTP ${r.status}`)

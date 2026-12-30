@@ -14,25 +14,56 @@ function decodeChatGptAccountId(authHeader) {
   }
 }
 
-function parseCodexSse(raw) {
+async function readCodexSse(resp) {
+  if (!resp.body) return '(empty response)'
+  const reader = resp.body.getReader()
+  const decoder = new TextDecoder()
+  let buf = ''
   const deltas = []
   let completed = ''
-  for (const line of raw.split('\n')) {
-    if (!line.startsWith('data:')) continue
-    const dataStr = line.slice(5).trim()
-    if (!dataStr || dataStr === '[DONE]') continue
-    try {
-      const ev = JSON.parse(dataStr)
-      if (ev.type === 'response.output_text.delta' && typeof ev.delta === 'string') {
-        deltas.push(ev.delta)
-      } else if (ev.type === 'response.completed' && ev.response?.output) {
-        completed = ev.response.output
-          .flatMap(item => item.content || [])
-          .filter(c => c.type === 'output_text' && c.text)
-          .map(c => c.text)
-          .join('\n')
+  let failedMsg = ''
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buf += decoder.decode(value, { stream: true })
+      let nl
+      while ((nl = buf.indexOf('\n')) !== -1) {
+        const line = buf.slice(0, nl).trim()
+        buf = buf.slice(nl + 1)
+        if (!line.startsWith('data:')) continue
+        const dataStr = line.slice(5).trim()
+        if (!dataStr || dataStr === '[DONE]') {
+          await reader.cancel().catch(() => {})
+          return deltas.join('') || completed || '(empty response)'
+        }
+        try {
+          const ev = JSON.parse(dataStr)
+          if (ev.type === 'response.output_text.delta' && typeof ev.delta === 'string') {
+            deltas.push(ev.delta)
+          } else if (ev.type === 'response.completed') {
+            if (ev.response?.output) {
+              completed = ev.response.output
+                .flatMap(item => item.content || [])
+                .filter(c => c.type === 'output_text' && c.text)
+                .map(c => c.text)
+                .join('\n')
+            }
+            await reader.cancel().catch(() => {})
+            return deltas.join('') || completed || '(empty response)'
+          } else if (ev.type === 'response.failed' || ev.type === 'error') {
+            failedMsg = ev.response?.error?.message || ev.error?.message || ev.message || 'ChatGPT response failed'
+            await reader.cancel().catch(() => {})
+            throw new Error(failedMsg)
+          }
+        } catch (err) {
+          if (failedMsg) throw err
+        }
       }
-    } catch {}
+    }
+  } finally {
+    reader.releaseLock()
   }
   return deltas.join('') || completed || '(empty response)'
 }
@@ -63,6 +94,7 @@ export async function onRequestPost({ request }) {
           system: system || 'You are a helpful assistant.',
           messages: [{ role: 'user', content: prompt }],
         }),
+        signal: AbortSignal.timeout(25000),
       })
       const data = await resp.json().catch(() => ({}))
       if (!resp.ok) {
@@ -93,17 +125,21 @@ export async function onRequestPost({ request }) {
           stream: true,
           store: false,
         }),
+        signal: AbortSignal.timeout(25000),
       })
-      const raw = await resp.text()
       if (!resp.ok) {
+        const raw = await resp.text().catch(() => '')
         let msg = `ChatGPT HTTP ${resp.status}`
         try {
           const err = JSON.parse(raw)
           msg = err?.error?.message || err?.detail || msg
-        } catch {}
+        } catch {
+          if (raw) msg = `${msg}: ${raw.slice(0, 140)}`
+        }
         return Response.json({ error: msg }, { status: resp.status })
       }
-      return Response.json({ text: parseCodexSse(raw) })
+      const text = await readCodexSse(resp)
+      return Response.json({ text })
     }
 
     return Response.json({ error: 'Unsupported provider' }, { status: 400 })
