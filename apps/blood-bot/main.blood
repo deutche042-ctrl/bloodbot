@@ -160,12 +160,12 @@ priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     move c
 }
 
-priv fn files(mut s: State, fixture: str) needs { std.sys.Fs, ui.desktop.Host } {
+priv fn files(mut s: State, fixture: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env } {
     if s.picking {
         s.picking = false
         let path = fixture.clone()
         if path.is_empty() {
-            let .Some(paths) = ui.desktop.open_files(ui.desktop.OpenFileOptions {}) ?? .None else { return }
+            let .Some(paths) = desktop_open_files() else { return }
             if paths.is_empty() { return }
             path = paths[0].clone()
         }
@@ -181,13 +181,13 @@ priv fn files(mut s: State, fixture: str) needs { std.sys.Fs, ui.desktop.Host } 
         let name = field(s.saving, "name")
         let data = field(s.saving, "contentBase64")
         s.saving = .Null
-        let .Some(path) = ui.desktop.save_file(ui.desktop.SaveFileOptions { default_name: .Some(name) }) ?? .None else { return }
+        let .Some(path) = desktop_save_file(name) else { return }
         let bytes = std.enc.base64_decode_vec(std.bytes.of_str(data).view_of(), .Standard) ?? { s.error = "Invalid attachment."; return }
         if (try std.sys.Fs.write(path, bytes)) is .Err(_) { s.error = "Couldn’t save the file." }
     }
 }
 
-priv fn run() -> u8 needs { ui.WindowHost, ui.desktop.Host, tls.Tls, std.sys.Net, std.sys.Process, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Env, std.sys.Stdio, std.sys.Fs } {
+priv fn run() -> u8 needs { ui.WindowHost, tls.Tls, std.sys.Net, std.sys.Process, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Env, std.sys.Stdio, std.sys.Fs } {
     let bundle=app_bundle()
     let input_port=std.sys.Env.var("BLOOD_BOT_PORT") ?? ""
     let port = std.num.parse_u64(input_port) ?? 0
@@ -347,13 +347,13 @@ priv fn run() -> u8 needs { ui.WindowHost, ui.desktop.Host, tls.Tls, std.sys.Net
             let href=std.mem.take(mut s.external.href)
             s.external=ExternalLink {}
             if s.signed && !external_origin(href).is_empty() {
-                if (try ui.desktop.open_url(href)) is .Err(_) {s.error="Couldn’t open the browser."}
+                if !desktop_open_url(href) {s.error="Couldn’t open the browser."}
             }
         }
         if !s.open_path.is_empty() {
             let path=std.mem.take(mut s.open_path)
             if cloud && s.signed && (path.starts_with("/app/") || path.starts_with("/app?")) {
-                if (try ui.desktop.open_url("${s.origin}$path")) is .Err(_) {
+                if !desktop_open_url("${s.origin}$path") {
                     if s.settings.section.is_empty() {s.error="Couldn’t open the browser."}
                     else {s.settings.error="Couldn’t open the browser."}
                 }
@@ -442,10 +442,8 @@ priv fn run() -> u8 needs { ui.WindowHost, ui.desktop.Host, tls.Tls, std.sys.Net
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, tls.Unaudited, ui.WindowHost, ui.desktop.DesktopSys } {
-        provide { ui.desktop.Host.Live } {
-            std.sys.Process.ignore_sigpipe()
-            run()
-        }
+    provide { std.sys.Host, tls.Unaudited, ui.WindowHost } {
+        std.sys.Process.ignore_sigpipe()
+        run()
     }
 }

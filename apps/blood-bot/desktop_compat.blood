@@ -1,0 +1,73 @@
+namespace bloodbot
+
+// Cross-platform replacements for ui.desktop (whose Windows C backend triggers
+// Blood 0.0.28's MSVC x86 inline-asm confinement on Windows SDK headers).
+priv fn desktop_is_win()->bool needs {std.sys.Env} {
+    (std.sys.Env.var("OS") ?? "") == "Windows_NT"
+}
+
+priv fn desktop_is_mac()->bool needs {std.sys.Fs} {
+    (std.sys.Fs.lstat("/usr/bin/open") ?? {return false}).kind is .File
+}
+
+priv fn desktop_norm_path(raw:str)->str {
+    std.text.replace(raw.trim(), "\\", "/")
+}
+
+priv fn desktop_open_url(url:str)->bool needs {std.sys.Env,std.sys.Fs,std.sys.Process} {
+    if !url.starts_with("https://") && !url.starts_with("http://") && !url.starts_with("mailto:") {return false}
+    if url.contains("\r") || url.contains("\n") || url.contains("\0") {return false}
+    if desktop_is_win() {
+        let cmd=std.sys.command("rundll32")
+        std.sys.arg(mut cmd,"url.dll,FileProtocolHandler")
+        std.sys.arg(mut cmd,url)
+        return !(std.sys.Process.run(cmd) ?? {return false}).timed_out
+    }
+    let cmd=std.sys.command(if desktop_is_mac() {"/usr/bin/open"} else {"xdg-open"})
+    std.sys.arg(mut cmd,url)
+    !(std.sys.Process.run(cmd) ?? {return false}).timed_out
+}
+
+priv fn desktop_dialog_cmd(open:bool,default_name:str)->std.sys.Command needs {std.sys.Env,std.sys.Fs} {
+    if desktop_is_win() {
+        let name=std.text.replace(default_name,"'","''")
+        let script=if open {
+            "Add-Type -AssemblyName System.Windows.Forms; $$d = New-Object System.Windows.Forms.OpenFileDialog; if ($$d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($$d.FileName) }"
+        } else {
+            "Add-Type -AssemblyName System.Windows.Forms; $$d = New-Object System.Windows.Forms.SaveFileDialog; $$d.FileName = '$name'; if ($$d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($$d.FileName) }"
+        }
+        let cmd=std.sys.command("powershell.exe")
+        for arg in ["-NoProfile","-STA","-WindowStyle","Hidden","-Command",script] {std.sys.arg(mut cmd,arg)}
+        return cmd
+    }
+    if desktop_is_mac() {
+        let cmd=std.sys.command("/usr/bin/osascript")
+        std.sys.arg(mut cmd,"-e")
+        std.sys.arg(mut cmd,if open {"POSIX path of (choose file)"} else {"POSIX path of (choose file name)"})
+        return cmd
+    }
+    if open {
+        let cmd=std.sys.command("zenity")
+        std.sys.arg(mut cmd,"--file-selection")
+        return cmd
+    }
+    let cmd=std.sys.command("zenity")
+    std.sys.arg(mut cmd,"--file-selection")
+    std.sys.arg(mut cmd,"--save")
+    std.sys.arg(mut cmd,"--filename=$$default_name")
+    cmd
+}
+
+priv fn desktop_open_files()->Option<Vec<str>> needs {std.sys.Env,std.sys.Fs,std.sys.Process} {
+    let out=std.sys.Process.run(desktop_dialog_cmd(true,"")) ?? {return .None}
+    let path=desktop_norm_path(out.stdout)
+    if path.is_empty() {return .None}
+    .Some([path])
+}
+
+priv fn desktop_save_file(default_name:str)->Option<str> needs {std.sys.Env,std.sys.Fs,std.sys.Process} {
+    let out=std.sys.Process.run(desktop_dialog_cmd(false,default_name)) ?? {return .None}
+    let path=desktop_norm_path(out.stdout)
+    if path.is_empty() {return .None}
+    .Some(path)
+}
