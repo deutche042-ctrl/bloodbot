@@ -161,6 +161,7 @@ jobs:
         working-directory: apps/blood-bot
         env:
           BLOOD_CC: /home/runner/.local/bin/wgpu-clang
+          BLOOD_CPU: generic
         run: |
           blood check
           mkdir -p build
