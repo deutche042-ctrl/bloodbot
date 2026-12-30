@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="bloodbot-relay" content="__BLOODBOT_RELAY_URL__" />
   <title>Blood Bot</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <style>
@@ -190,7 +191,7 @@
     <div id="access"></div>
   </div>
   <!-- llm-bridge.js wraps WebAssembly.instantiate before host.js loads -->
-  <script type="module" src="./llm-bridge.js?v=6"></script>
+  <script type="module" src="./llm-bridge.js?v=7"></script>
   <!-- host.js automatically calls start() when #surface exists -->
   <script type="module" src="./js/host.js"></script>
 </body>

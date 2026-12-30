@@ -6,6 +6,12 @@ const CLAUDE_CLIENT_ID = '9d1c250a-e61b-44d9-88ed-5944d1962f5e'
 const CLAUDE_REDIRECT_URI = 'https://platform.claude.com/oauth/code/callback'
 const CLAUDE_SCOPES = 'org:create_api_key user:profile user:inference'
 
+function getRelayBase() {
+  const raw = document.querySelector('meta[name="bloodbot-relay"]')?.getAttribute('content')?.trim() || ''
+  if (!raw || raw === '__BLOODBOT_RELAY_URL__') return ''
+  return raw.replace(/\/+$/, '')
+}
+
 const DEFAULT_MODELS = {
   openrouter: 'anthropic/claude-sonnet-5.6',
   openai: 'gpt-6-luna',
@@ -170,7 +176,9 @@ async function callLLM(botName, userText) {
       if (!r.ok) throw new Error(data?.error?.message || `Anthropic HTTP ${r.status}`)
       reply = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n') || '(empty response)'
     } else if (cfg.provider === 'chatgpt' || cfg.provider === 'claude') {
-      const r = await fetch('/api/llm', {
+      const relay = getRelayBase()
+      if (!relay) throw new Error('OAuth relay is not configured on this host. Use an API key instead.')
+      const r = await fetch(`${relay}/api/llm`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -238,6 +246,7 @@ function openConnectModal() {
   closeConnectModal()
   const light = isLightMode()
   const cfg = loadConfig()
+  const relay = getRelayBase()
   const wrap = document.createElement('div')
   wrap.id = 'bb-connect-modal'
   wrap.className = light ? 'bb-modal-shade bb-light' : 'bb-modal-shade'
@@ -254,12 +263,14 @@ function openConnectModal() {
           <button class="bb-btn bb-secondary" id="bb-disconnect">Disconnect</button>
         </div>
       ` : ''}
-      <div class="bb-oauth-row">
-        <button class="bb-btn bb-secondary" id="bb-chatgpt">Sign in with ChatGPT</button>
-        <button class="bb-btn bb-secondary" id="bb-claude">Sign in with Claude</button>
-      </div>
-      <div id="bb-oauth-panel" class="bb-oauth-panel" hidden></div>
-      <div class="bb-divider"><span>or use an API key</span></div>
+      ${relay ? `
+        <div class="bb-oauth-row">
+          <button class="bb-btn bb-secondary" id="bb-chatgpt">Sign in with ChatGPT</button>
+          <button class="bb-btn bb-secondary" id="bb-claude">Sign in with Claude</button>
+        </div>
+        <div id="bb-oauth-panel" class="bb-oauth-panel" hidden></div>
+        <div class="bb-divider"><span>or use an API key</span></div>
+      ` : ''}
       <label class="bb-label">Provider
         <select id="bb-provider" class="bb-input">
           <option value="openrouter" ${cfg?.provider === 'openrouter' ? 'selected' : ''}>OpenRouter</option>
@@ -312,13 +323,14 @@ function openConnectModal() {
     closeConnectModal()
   }
 
-  // Sign in with ChatGPT (device code flow via stateless Node serverless function)
-  document.getElementById('bb-chatgpt').onclick = async () => {
+  // Sign in with ChatGPT (device code flow via optional stateless relay)
+  const chatgptBtn = document.getElementById('bb-chatgpt')
+  if (chatgptBtn) chatgptBtn.onclick = async () => {
     showErr('')
     oauthPanel.hidden = false
     oauthPanel.innerHTML = '<span>Starting ChatGPT sign-in…</span>'
     try {
-      const r = await fetch('/api/oauth/chatgpt/start', { method: 'POST' })
+      const r = await fetch(`${relay}/api/oauth/chatgpt/start`, { method: 'POST' })
       const data = await r.json()
       if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`)
       oauthPanel.innerHTML = `
@@ -332,7 +344,7 @@ function openConnectModal() {
       const interval = Math.max(3000, (data.interval || 5) * 1000)
       chatgptPollTimer = setInterval(async () => {
         try {
-          const pr = await fetch('/api/oauth/chatgpt/poll', {
+          const pr = await fetch(`${relay}/api/oauth/chatgpt/poll`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ device_auth_id: data.device_auth_id, user_code: data.user_code }),
@@ -354,8 +366,9 @@ function openConnectModal() {
     }
   }
 
-  // Sign in with Claude (PKCE code-page flow via stateless CF Pages Function)
-  document.getElementById('bb-claude').onclick = async () => {
+  // Sign in with Claude (PKCE code-page flow via optional stateless relay)
+  const claudeBtn = document.getElementById('bb-claude')
+  if (claudeBtn) claudeBtn.onclick = async () => {
     showErr('')
     const verifier = randomVerifier()
     const challenge = await sha256Base64Url(verifier)
@@ -385,7 +398,7 @@ function openConnectModal() {
       if (!raw) { showErr('Paste the authorization code from Claude.'); return }
       const [code, st] = raw.split('#')
       try {
-        const r = await fetch('/api/oauth/claude/exchange', {
+        const r = await fetch(`${relay}/api/oauth/claude/exchange`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code: code.trim(), state: (st || claudePkce.state).trim(), verifier: claudePkce.verifier }),
