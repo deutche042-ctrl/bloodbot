@@ -43,7 +43,7 @@ jobs:
         shell: pwsh
         working-directory: apps/blood-bot
         env:
-          BLOOD_CC: "C:\blood-llvm\bin\clang.exe"
+          BLOOD_CC: 'C:\blood-llvm\bin\clang.exe'
         run: |
           blood check
           New-Item -ItemType Directory -Force build | Out-Null
