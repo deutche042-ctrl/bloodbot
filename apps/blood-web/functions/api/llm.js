@@ -110,7 +110,8 @@ export async function onRequestPost({ request }) {
         'content-type': 'application/json',
         authorization: auth,
         'OpenAI-Beta': 'responses=experimental',
-        originator: 'rakazo',
+        originator: 'codex_cli_rs',
+        'user-agent': 'codex_cli_rs/0.101.0',
         accept: 'text/event-stream',
       }
       if (accountId) headers['chatgpt-account-id'] = accountId
@@ -129,6 +130,11 @@ export async function onRequestPost({ request }) {
       })
       if (!resp.ok) {
         const raw = await resp.text().catch(() => '')
+        if (resp.status === 403 && raw.trim().startsWith('<')) {
+          return Response.json({
+            error: 'ChatGPT blocks requests from Cloudflare edge IPs. Use Sign in with Claude, or an OpenRouter / OpenAI / Anthropic API key here (or run Blood Bot natively).',
+          }, { status: 403 })
+        }
         let msg = `ChatGPT HTTP ${resp.status}`
         try {
           const err = JSON.parse(raw)
